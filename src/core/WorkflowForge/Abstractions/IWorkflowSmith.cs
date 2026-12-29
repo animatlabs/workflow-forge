@@ -21,6 +21,26 @@ namespace WorkflowForge.Abstractions
         /// <param name="workflow">The workflow to forge.</param>
         /// <param name="cancellationToken">The cancellation token.</param>
         /// <returns>A task representing the forging operation.</returns>
+        /// <remarks>
+        /// <para>
+        /// The foundry used for the run is created (or taken from a pool) internally, so per-operation
+        /// lifecycle events (<see cref="IOperationLifecycleEvents.OperationStarted"/>,
+        /// <see cref="IOperationLifecycleEvents.OperationCompleted"/> and
+        /// <see cref="IOperationLifecycleEvents.OperationFailed"/>) are not reachable through this
+        /// overload: the caller never sees the foundry, and pooled foundries have their event
+        /// subscriptions cleared between runs. To observe operation events, use
+        /// <see cref="ForgeAsync(IWorkflow, IWorkflowFoundry, CancellationToken)"/> with a
+        /// caller-owned foundry created via <see cref="CreateFoundry"/> or
+        /// <see cref="CreateFoundryFor"/> and subscribe on it before forging.
+        /// </para>
+        /// <para>
+        /// <strong>Cancellation:</strong> when the caller's token is cancelled, the run stops with
+        /// <see cref="OperationCanceledException"/> and already-forged operations are NOT
+        /// compensated — cancellation is treated as control flow, not failure. A workflow
+        /// timeout, by contrast, is treated as a failure: forged operations are compensated and
+        /// <see cref="IWorkflowLifecycleEvents.WorkflowFailed"/> fires before the exception surfaces.
+        /// </para>
+        /// </remarks>
         Task ForgeAsync(IWorkflow workflow, CancellationToken cancellationToken = default);
 
         /// <summary>
@@ -67,8 +87,10 @@ namespace WorkflowForge.Abstractions
 
         /// <summary>
         /// Creates a new foundry with initial data.
+        /// The caller retains ownership of the supplied dictionary: disposing the foundry does
+        /// not clear it, so results written during the run stay readable afterwards.
         /// </summary>
-        /// <param name="data">Initial data for the foundry.</param>
+        /// <param name="data">Initial data for the foundry. Remains owned by the caller.</param>
         /// <param name="logger">Optional logger for the foundry. If null, uses smith's default logger.</param>
         /// <param name="serviceProvider">Optional service provider for dependency injection.</param>
         /// <returns>A new foundry instance with the provided data.</returns>
@@ -83,6 +105,7 @@ namespace WorkflowForge.Abstractions
         /// <remarks>
         /// Workflow middleware executes in the order they are added (first added = outermost layer).
         /// Use workflow middleware for cross-cutting concerns like timeouts, logging, authorization, etc.
+        /// The smith does not take ownership of the middleware and does not dispose it.
         /// </remarks>
         void AddWorkflowMiddleware(IWorkflowMiddleware middleware);
     }

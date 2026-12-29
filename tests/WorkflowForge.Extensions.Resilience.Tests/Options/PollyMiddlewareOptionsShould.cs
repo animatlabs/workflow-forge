@@ -45,7 +45,7 @@ namespace WorkflowForge.Extensions.Resilience.Tests.Options
             var options = new PollyMiddlewareOptions { Retry = { IsEnabled = true, MaxRetryAttempts = 101 } };
             var errors = options.Validate();
             Assert.NotEmpty(errors);
-            Assert.Contains("MaxRetryAttempts must be between 0 and 100", errors[0]);
+            Assert.Contains("MaxRetryAttempts must be between 1 and 100", errors[0]);
         }
     }
 }

@@ -141,8 +141,10 @@ namespace WorkflowForge.Operations
             {
                 typedInput = (TInput)inputData!;
             }
-            else if (inputData == null && !typeof(TInput).IsValueType)
+            else if (inputData == null && (!typeof(TInput).IsValueType || Nullable.GetUnderlyingType(typeof(TInput)) != null))
             {
+                // Null is a representable value for nullable value types (e.g. int?), so a null
+                // input is accepted as the null value instead of failing type validation.
                 typedInput = default(TInput)!;
             }
             else
@@ -213,8 +215,10 @@ namespace WorkflowForge.Operations
             {
                 typedOutput = (TOutput)outputData!;
             }
-            else if (outputData == null && !typeof(TOutput).IsValueType)
+            else if (outputData == null && (!typeof(TOutput).IsValueType || Nullable.GetUnderlyingType(typeof(TOutput)) != null))
             {
+                // Null is a representable value for nullable value types (e.g. int?), so a null
+                // output is accepted as the null value instead of failing type validation.
                 typedOutput = default(TOutput)!;
             }
             else

@@ -39,9 +39,9 @@ namespace WorkflowForge.Options.Middleware
         public bool RethrowExceptions { get; set; } = true;
 
         /// <summary>
-        /// Gets or sets whether to include full stack traces in error logs.
-        /// When true, complete stack traces are logged (helpful for debugging).
-        /// When false, only exception messages are logged (cleaner logs).
+        /// Gets or sets whether the exception's stack trace is stored under the
+        /// <c>Error.StackTrace</c> foundry property when an operation fails.
+        /// The logged exception is unaffected: it always carries its own stack trace.
         /// Default is true.
         /// </summary>
         public bool IncludeStackTraces { get; set; } = true;

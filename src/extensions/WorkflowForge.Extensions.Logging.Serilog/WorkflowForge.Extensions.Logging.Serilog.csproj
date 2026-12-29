@@ -8,8 +8,6 @@
     <DocumentationFile>bin\$(Configuration)\$(TargetFramework)\$(AssemblyName).xml</DocumentationFile>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <WarningsAsErrors />
-    <WarningsNotAsErrors>CS1591</WarningsNotAsErrors>
-    
     <!-- Package Information -->
     <PackageId>WorkflowForge.Extensions.Logging.Serilog</PackageId>
     <Title>WorkflowForge Serilog Extension</Title>
@@ -35,17 +33,6 @@
     
     <!-- Documentation (NuGet readme generated; see src/build/Packaging/NuGetReadme.targets) -->
     <PackageIcon>icon.png</PackageIcon>
-    <PackageReleaseNotes><![CDATA[WorkflowForge.Extensions.Logging.Serilog 2.2.0
-
-BREAKING
-- Removed SerilogLoggerFactory.CreateLogger(ILogger). Its parameter was an internalized Serilog type, so the overload could not be called from outside the assembly. Use CreateLogger(SerilogLoggerOptions) or CreateLogger(ILoggerFactory).
-
-Fixed
-- Structured properties and scopes reached no sink: the embedded pipeline never enabled Enrich.FromLogContext(), so everything pushed through LogContext was dropped.
-- The logger returned by CreateLogger(SerilogLoggerOptions) now owns and disposes its Serilog pipeline.
-- Dropped the unused Serilog.Extensions.Logging reference, removing a 10.0.10 dependency floor.
-
-Full changelog: https://github.com/animatlabs/workflow-forge/blob/main/CHANGELOG.md#220---2026-09-15]]></PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>

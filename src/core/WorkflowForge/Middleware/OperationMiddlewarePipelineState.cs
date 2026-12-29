@@ -14,13 +14,13 @@ namespace WorkflowForge.Middleware
     /// </remarks>
     internal sealed class OperationMiddlewarePipelineState
     {
-        private WorkflowFoundry _foundry = null!;
+        private IWorkflowFoundry _foundry = null!;
         private IWorkflowOperation _operation = null!;
         private object? _inputData;
         private IWorkflowOperationMiddleware[] _middleware = null!;
 
         public void Initialize(
-            WorkflowFoundry foundry,
+            IWorkflowFoundry foundry,
             IWorkflowOperation operation,
             object? inputData,
             IWorkflowOperationMiddleware[] middleware)

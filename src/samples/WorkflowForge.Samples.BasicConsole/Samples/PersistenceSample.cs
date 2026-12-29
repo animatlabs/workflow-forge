@@ -23,8 +23,16 @@ public class PersistenceSample : ISample
             .AddOperation(new Step3Operation())
             .Build();
 
-        var fileProvider = new FilePersistenceProvider(Path.Combine(AppContext.BaseDirectory, "checkpoints"));
+        var checkpointsDir = Path.Combine(AppContext.BaseDirectory, "checkpoints");
+        var fileProvider = new FilePersistenceProvider(checkpointsDir);
         var options = new PersistenceOptions { InstanceId = "PersistenceDemoFoundry", WorkflowKey = "PersistenceDemo" };
+        var foundryKey = DeterministicGuid(options.InstanceId!);
+        var workflowKey = DeterministicGuid(options.WorkflowKey!);
+
+        // Pre-clean any checkpoint left by a previous run so the demo always starts from scratch.
+        var checkpointFile = Path.Combine(checkpointsDir, $"{foundryKey:N}_{workflowKey:N}.json");
+        if (File.Exists(checkpointFile))
+            File.Delete(checkpointFile);
 
         using var smith = WorkflowForge.CreateSmith();
 
@@ -46,8 +54,6 @@ public class PersistenceSample : ISample
         using (var foundryResume = WorkflowForge.CreateFoundry("PersistenceDemoFoundry"))
         {
             foundryResume.UsePersistence(fileProvider, options);
-            var foundryKey = DeterministicGuid(options.InstanceId!);
-            var workflowKey = DeterministicGuid(options.WorkflowKey!);
             await smith.ForgeWithRecoveryAsync(
                 workflow,
                 foundryResume,

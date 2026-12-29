@@ -81,11 +81,12 @@ namespace WorkflowForge.Extensions.Observability.OpenTelemetry
         /// </summary>
         /// <param name="options">The telemetry options.</param>
         /// <param name="logger">The logger instance.</param>
-        /// <exception cref="ArgumentNullException">Thrown when options or its service name is null.</exception>
+        /// <exception cref="ArgumentNullException">Thrown when options is null.</exception>
+        /// <exception cref="ArgumentException">Thrown when the options' service name is null.</exception>
         public WorkflowForgeOpenTelemetryService(WorkflowForgeOpenTelemetryOptions options, IWorkflowForgeLogger? logger = null)
         {
             Options = options ?? throw new ArgumentNullException(nameof(options));
-            var serviceName = options.ServiceName ?? throw new ArgumentNullException(nameof(options));
+            var serviceName = options.ServiceName ?? throw new ArgumentException("The options' service name must not be null.", nameof(options));
             var serviceVersion = options.ServiceVersion;
             ServiceName = serviceName;
             _logger = logger ?? NullLogger.Instance;
@@ -324,7 +325,8 @@ namespace WorkflowForge.Extensions.Observability.OpenTelemetry
         {
             try
             {
-                return Process.GetCurrentProcess().WorkingSet64;
+                using var process = Process.GetCurrentProcess();
+                return process.WorkingSet64;
             }
             catch
             {

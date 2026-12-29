@@ -4,7 +4,7 @@ namespace WorkflowForge.Extensions.Observability.HealthChecks
     /// Health check specific log messages for the HealthChecks extension.
     /// These messages complement the core WorkflowLogMessages with health monitoring concerns.
     /// </summary>
-    public static class HealthCheckLogMessages
+    internal static class HealthCheckLogMessages
     {
         #region Health Check Service
 

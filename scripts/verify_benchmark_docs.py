@@ -152,7 +152,7 @@ def verify_forbidden_tokens() -> list[str]:
         ROOT / "src/core/WorkflowForge/README.md",
     ]
     for root in md_roots:
-        paths = [root] if root.is_file() else root.rglob("*.md")
+        paths = [root] if root.is_file() else [p for p in root.rglob("*.md") if "_site" not in p.parts]
         for path in paths:
             try:
                 text = path.read_text(encoding="utf-8")
@@ -213,9 +213,15 @@ def verify_reproduction_commands() -> list[str]:
     errors: list[str] = []
     perf = ROOT / "docs/performance/performance.md"
     text = perf.read_text(encoding="utf-8")
-    good = "dotnet run -c Release -f net48 -f net8.0 -f net10.0"
-    if text.count(good) < 2:
-        errors.append(f"performance.md: expected two reproduction blocks with:\n  {good}")
+    # dotnet run accepts a single -f, so the documented reproduction is one command per TFM.
+    for tfm in ("net48", "net8.0", "net10.0"):
+        good = f"dotnet run -c Release -f {tfm}"
+        if text.count(good) < 2:
+            errors.append(
+                f"performance.md: expected both reproduction blocks to contain:\n  {good}"
+            )
+    if re.search(r"dotnet run[^\n]*-f \S+[^\n]*-f \S+", text):
+        errors.append("performance.md: repeated -f in a dotnet run command (dotnet run accepts one)")
     return errors
 
 
@@ -223,9 +229,17 @@ def main() -> int:
     errors: list[str] = []
 
     if not JSON_PATH.is_file():
-        errors.append(f"Run extract first: missing {JSON_PATH}")
+        # Raw BenchmarkDotNet artifacts are not committed, so the CSV-derived checks can only run
+        # after a local benchmark run followed by extract_benchmark_docs.py. Everything that does
+        # not need artifacts still runs.
+        print(
+            f"verify_benchmark_docs: skipping CSV-derived checks (missing {JSON_PATH.name}; "
+            "run the benchmarks and extract_benchmark_docs.py to enable them)"
+        )
+        errors.extend(verify_forbidden_tokens())
+        errors.extend(verify_reproduction_commands())
         print_report(errors)
-        return 1
+        return 1 if errors else 0
 
     import json
 

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    about: Guides, API reference, and samples
+    url: https://animatlabs.com/workflow-forge/
+  - name: Security vulnerabilities
+    about: Please report vulnerabilities privately via our security policy
+    url: https://github.com/animatlabs/workflow-forge/security/policy

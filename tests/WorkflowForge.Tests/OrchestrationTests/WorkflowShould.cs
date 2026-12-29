@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using WorkflowForge.Abstractions;
 
 namespace WorkflowForge.Tests.OrchestrationTests
@@ -179,8 +180,11 @@ namespace WorkflowForge.Tests.OrchestrationTests
         }
 
         [Fact]
-        public void HandleGracefully_GivenMultipleDisposeCalls()
+        public void DisposeOperationsTwice_GivenRepeatedWorkflowDisposeCalls()
         {
+            // Workflow.Dispose does not guard against repeated calls, so each call disposes
+            // every operation again; IWorkflowOperation.Dispose is therefore required to be
+            // idempotent.
             // Arrange
             var operations = new List<IWorkflowOperation> { CreateMockOperation("Op1").Object };
             var workflow = CreateWorkflow(operations: operations);
@@ -194,8 +198,10 @@ namespace WorkflowForge.Tests.OrchestrationTests
         }
 
         [Fact]
-        public void PropagateException_GivenOperationThrowsOnDispose()
+        public void DisposeAllOperationsAndAggregate_GivenOperationThrowsOnDispose()
         {
+            // Dispose is best-effort and complete: a throwing operation must not leak the
+            // operations after it, and the failures surface together as an AggregateException.
             // Arrange
             var throwingOp = CreateMockOperation("ThrowingOp");
             throwingOp.Setup(op => op.Dispose()).Throws<InvalidOperationException>();
@@ -205,9 +211,11 @@ namespace WorkflowForge.Tests.OrchestrationTests
             var workflow = CreateWorkflow(operations: operations);
 
             // Act & Assert
-            Assert.Throws<InvalidOperationException>(() => workflow.Dispose());
+            var aggregate = Assert.Throws<AggregateException>(() => workflow.Dispose());
 
+            var inner = Assert.IsType<InvalidOperationException>(aggregate.InnerExceptions.Single());
             throwingOp.Verify(op => op.Dispose(), Times.Once);
+            normalOp.Verify(op => op.Dispose(), Times.Once);
         }
 
         [Fact]

@@ -33,7 +33,7 @@ namespace WorkflowForge.Extensions.Observability.HealthChecks
 
             try
             {
-                var process = Process.GetCurrentProcess();
+                using var process = Process.GetCurrentProcess();
                 var workingSet = process.WorkingSet64;
                 var managedMemory = GC.GetTotalMemory(forceFullCollection: false);
 

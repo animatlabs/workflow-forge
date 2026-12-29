@@ -220,15 +220,34 @@ namespace WorkflowForge.Loggers
             {
                 var ch = template[pos];
 
+                if (ch == '{' && pos + 1 < template.Length && template[pos + 1] == '{')
+                {
+                    // Escaped literal brace: string.Format renders "{{". as one "{".
+                    sb.Append("{{");
+                    pos += 2;
+                    continue;
+                }
+
+                if (ch == '}' && pos + 1 < template.Length && template[pos + 1] == '}')
+                {
+                    sb.Append("}}");
+                    pos += 2;
+                    continue;
+                }
+
                 if (ch == '{')
                 {
                     int end = template.IndexOf('}', pos + 1);
                     if (end > pos)
                     {
                         var token = template.Substring(pos + 1, end - pos - 1);
-                        if (int.TryParse(token, out _))
+                        if (int.TryParse(token, out var positionalIndex))
                         {
                             sb.Append('{').Append(token).Append('}');
+                            if (positionalIndex >= index)
+                            {
+                                index = positionalIndex + 1;
+                            }
                         }
                         else
                         {

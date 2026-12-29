@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using WorkflowForge.Abstractions;
 using WorkflowForge.Extensions;
 using WorkflowForge.Testing;
+using WorkflowForge.Tests.Helpers;
 
 namespace WorkflowForge.Tests.ExtensionsTests;
 
@@ -10,10 +11,12 @@ public class WorkflowForgeLoggerExtensionsShould : IDisposable
 {
     private readonly IWorkflowForgeLogger _logger;
     private readonly FakeWorkflowFoundry _foundry;
+    private readonly RecordingLogger _recordingLogger;
 
     public WorkflowForgeLoggerExtensionsShould()
     {
         _logger = TestNullLogger.Instance;
+        _recordingLogger = new RecordingLogger();
         _foundry = new FakeWorkflowFoundry();
     }
 
@@ -46,9 +49,11 @@ public class WorkflowForgeLoggerExtensionsShould : IDisposable
         workflow.SetupGet(w => w.Name).Returns("ChildWorkflow");
         workflow.SetupGet(w => w.Operations).Returns(new List<IWorkflowOperation>());
 
-        using var scope = _logger.CreateWorkflowScope(workflow.Object, _foundry);
+        using var scope = _recordingLogger.CreateWorkflowScope(workflow.Object, _foundry);
 
         Assert.NotNull(scope);
+        var properties = Assert.Single(_recordingLogger.ScopeProperties);
+        Assert.Equal(parentId.ToString(), properties!["ParentWorkflowExecutionId"]);
     }
 
     [Fact]
@@ -61,9 +66,11 @@ public class WorkflowForgeLoggerExtensionsShould : IDisposable
         workflow.SetupGet(w => w.Name).Returns("ChildWorkflow");
         workflow.SetupGet(w => w.Operations).Returns(new List<IWorkflowOperation>());
 
-        using var scope = _logger.CreateWorkflowScope(workflow.Object, _foundry);
+        using var scope = _recordingLogger.CreateWorkflowScope(workflow.Object, _foundry);
 
         Assert.NotNull(scope);
+        var properties = Assert.Single(_recordingLogger.ScopeProperties);
+        Assert.Equal(string.Empty, properties!["ParentWorkflowExecutionId"]);
     }
 
     [Fact]

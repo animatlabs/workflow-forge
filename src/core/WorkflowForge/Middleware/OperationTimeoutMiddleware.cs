@@ -16,6 +16,8 @@ namespace WorkflowForge.Middleware
     /// <item><description><strong>Global Default</strong>: Set via constructor parameter, applies to all operations</description></item>
     /// <item><description><strong>Per-Operation Override</strong>: Set via foundry.Properties[$"Operation.{index}:{operationName}.Timeout"], overrides global default</description></item>
     /// <item><description><strong>No Timeout</strong>: TimeSpan.Zero disables timeout enforcement</description></item>
+    /// <item><description><strong>Negative override</strong>: A negative per-operation timeout in <c>foundry.Properties</c> throws <see cref="InvalidOperationException"/> when the operation runs.</description></item>
+    /// <item><description><strong>Cooperative cancellation</strong>: On timeout the operation's token is cancelled and <see cref="TimeoutException"/> is thrown once the operation returns. An operation that ignores its cancellation token delays the timeout by however long it takes to return.</description></item>
     /// </list>
     ///
     /// <para><strong>Usage Example:</strong></para>
@@ -64,6 +66,7 @@ namespace WorkflowForge.Middleware
         }
 
         /// <inheritdoc />
+        /// <exception cref="InvalidOperationException">Thrown when the resolved operation timeout (global or per-operation override) is negative.</exception>
         public async Task<object?> ExecuteAsync(
             IWorkflowOperation operation,
             IWorkflowFoundry foundry,
@@ -93,6 +96,12 @@ namespace WorkflowForge.Middleware
                 }
             }
 
+            if (timeout < TimeSpan.Zero)
+            {
+                throw new InvalidOperationException(
+                    "Workflow or operation timeout cannot be negative. Use TimeSpan.Zero for no timeout.");
+            }
+
             // TimeSpan.Zero = no timeout enforcement
             if (timeout == TimeSpan.Zero)
             {
@@ -102,13 +111,11 @@ namespace WorkflowForge.Middleware
             _logger.LogDebug("Operation {OperationName} executing with {TimeoutSeconds}s timeout", operation.Name, timeout.TotalSeconds);
 
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            var delayTask = Task.Delay(timeout, timeoutCts.Token);
+            var executionTask = next(timeoutCts.Token);
 
-            var effectiveToken = timeoutCts.Token;
-            var executionTask = next(effectiveToken);
-            var timeoutTask = Task.Delay(timeout, cancellationToken);
-
-            var completedTask = await Task.WhenAny(executionTask, timeoutTask).ConfigureAwait(false);
-            if (completedTask == timeoutTask)
+            var completedTask = await Task.WhenAny(executionTask, delayTask).ConfigureAwait(false);
+            if (completedTask == delayTask)
             {
                 timeoutCts.Cancel();
                 try
@@ -134,6 +141,7 @@ namespace WorkflowForge.Middleware
                 throw new TimeoutException(errorMessage);
             }
 
+            timeoutCts.Cancel();
             var result = await executionTask.ConfigureAwait(false);
             _logger.LogDebug("Operation {OperationName} completed within timeout ({TimeoutSeconds}s)", operation.Name, timeout.TotalSeconds);
             return result;

@@ -40,12 +40,12 @@ public class FixedIntervalStrategyShould
         var strategy = new FixedIntervalStrategy(interval, 5);
 
         // Act
-        var delay1 = strategy.GetRetryDelay(1, null); // Should be 0 for first attempt
+        var delay1 = strategy.GetRetryDelay(1, null); // First retry uses the interval
         var delay2 = strategy.GetRetryDelay(2, null); // Should be interval
         var delay3 = strategy.GetRetryDelay(3, null); // Should be interval
 
         // Assert
-        Assert.Equal(TimeSpan.Zero, delay1);
+        Assert.Equal(interval, delay1);
         Assert.Equal(interval, delay2);
         Assert.Equal(interval, delay3);
     }

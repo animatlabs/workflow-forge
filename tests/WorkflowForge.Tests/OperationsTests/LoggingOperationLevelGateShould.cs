@@ -29,7 +29,10 @@ public class LoggingOperationLevelGateShould
 
         Assert.Equal("input", result);
         Assert.Single(logger.At(level));
-        Assert.Equal("hello", logger.At(level).Single().Message);
+        var entry = logger.At(level).Single();
+        Assert.Equal("hello", entry.Message);
+        Assert.Equal("hello", entry.Properties?["UserMessage"]);
+        Assert.Equal(level.ToString(), entry.Properties?["WorkflowForgeLogLevel"]);
         Assert.Contains("LoggingOperation", logger.Scopes);
     }
 
@@ -48,7 +51,7 @@ public class LoggingOperationLevelGateShould
     }
 
     [Fact]
-    public async Task NotBuildTheDebugPayload_WhenDebugIsDisabledOnADelay()
+    public async Task EmitNoDebugEntries_WhenDebugIsDisabledOnADelay()
     {
         var logger = new RecordingLogger { EnabledFrom = WorkflowForgeLogLevel.Warning };
         using var foundry = new FakeWorkflowFoundry { Logger = logger };

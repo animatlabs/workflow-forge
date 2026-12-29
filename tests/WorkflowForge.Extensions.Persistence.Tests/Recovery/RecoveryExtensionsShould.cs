@@ -6,9 +6,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using WorkflowForge.Abstractions;
 using WorkflowForge.Events;
+using WorkflowForge.Extensions.Persistence;
 using WorkflowForge.Extensions.Persistence.Abstractions;
 using WorkflowForge.Extensions.Persistence.Recovery;
 using WorkflowForge.Extensions.Persistence.Recovery.Options;
+using WorkflowForge.Extensions.Persistence.Tests.TestSupport;
 using Xunit;
 
 namespace WorkflowForge.Extensions.Persistence.Tests.Recovery;
@@ -135,6 +137,122 @@ public class RecoveryExtensionsShould
     }
 
     [Fact]
+    public async Task ExecuteFreshWithoutLoadingSnapshot_GivenAttemptResumeDisabledAndSnapshotExists()
+    {
+        var foundryKey = Guid.NewGuid();
+        var workflowKey = Guid.NewGuid();
+        var snapshot = new WorkflowExecutionSnapshot
+        {
+            FoundryExecutionId = foundryKey,
+            WorkflowId = workflowKey,
+            WorkflowName = "Recovery-NoResume",
+            NextOperationIndex = 0
+        };
+        var provider = new CountingPersistenceProvider(snapshot);
+        var smith = new CountingWorkflowSmith();
+        var workflow = WorkflowForge.CreateWorkflow("Recovery-NoResume")
+            .AddOperation("NoOp", (_, _) => Task.CompletedTask)
+            .Build();
+        using var foundry = WorkflowForge.CreateFoundry("Recovery-NoResume");
+
+        await smith.ForgeWithRecoveryAsync(
+            workflow,
+            foundry,
+            provider,
+            foundryKey,
+            workflowKey,
+            new RecoveryMiddlewareOptions { Enabled = true, AttemptResume = false, MaxRetryAttempts = 2 });
+
+        Assert.Equal(0, provider.TryLoadCalls);
+        Assert.Equal(1, smith.ForgeWithFoundryCalls);
+    }
+
+    [Fact]
+    public async Task ThrowArgumentException_GivenMaxRetryAttemptsBelowMinimum()
+    {
+        var smith = new CountingWorkflowSmith();
+        var workflow = WorkflowForge.CreateWorkflow("Recovery-InvalidOptions")
+            .AddOperation("NoOp", (_, _) => Task.CompletedTask)
+            .Build();
+        using var foundry = WorkflowForge.CreateFoundry("Recovery-InvalidOptions");
+        var provider = new CountingPersistenceProvider();
+
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
+            smith.ForgeWithRecoveryAsync(
+                workflow,
+                foundry,
+                provider,
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                new RecoveryMiddlewareOptions { Enabled = true, MaxRetryAttempts = 0 }));
+
+        Assert.Contains("MaxRetryAttempts", exception.Message);
+        Assert.Equal(0, smith.ForgeWithFoundryCalls);
+    }
+
+    [Fact]
+    public async Task ThrowOperationCanceledExceptionWithoutFreshFallback_GivenCancellationDuringResumeWithSnapshot()
+    {
+        var foundryKey = Guid.NewGuid();
+        var workflowKey = Guid.NewGuid();
+        var snapshot = new WorkflowExecutionSnapshot
+        {
+            FoundryExecutionId = foundryKey,
+            WorkflowId = workflowKey,
+            WorkflowName = "Recovery-CancelledResume",
+            NextOperationIndex = 0
+        };
+        var provider = new CountingPersistenceProvider(snapshot);
+        var smith = new CountingWorkflowSmith();
+        var workflow = WorkflowForge.CreateWorkflow("Recovery-CancelledResume")
+            .AddOperation("NoOp", (_, _) => Task.CompletedTask)
+            .Build();
+        using var foundry = WorkflowForge.CreateFoundry("Recovery-CancelledResume");
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            smith.ForgeWithRecoveryAsync(
+                workflow,
+                foundry,
+                provider,
+                foundryKey,
+                workflowKey,
+                new RecoveryMiddlewareOptions { Enabled = true, MaxRetryAttempts = 2 },
+                cts.Token));
+
+        Assert.Equal(0, smith.ForgeWithFoundryCalls);
+    }
+
+    [Fact]
+    public async Task RethrowOriginalExceptionInstance_GivenEveryFreshAttemptFails()
+    {
+        var smith = new ThrowingWorkflowSmith();
+        var workflow = WorkflowForge.CreateWorkflow("Recovery-StackPreservation")
+            .AddOperation("NoOp", (_, _) => Task.CompletedTask)
+            .Build();
+        using var foundry = WorkflowForge.CreateFoundry("Recovery-StackPreservation");
+        var provider = new CountingPersistenceProvider();
+
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            smith.ForgeWithRecoveryAsync(
+                workflow,
+                foundry,
+                provider,
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                new RecoveryMiddlewareOptions
+                {
+                    Enabled = true,
+                    MaxRetryAttempts = 2,
+                    BaseDelay = TimeSpan.FromMilliseconds(1)
+                }));
+
+        Assert.Same(smith.LastException, thrown);
+        Assert.Contains("ThrowTransientFailure", thrown.StackTrace);
+    }
+
+    [Fact]
     public async Task SkipFreshExecution_GivenSnapshotResumeSucceeds()
     {
         var foundryKey = Guid.NewGuid();
@@ -177,7 +295,43 @@ public class RecoveryExtensionsShould
             new RecoveryMiddlewareOptions { Enabled = true, MaxRetryAttempts = 2 });
 
         Assert.Equal(0, smith.ForgeWithFoundryCalls);
-        Assert.Equal(2, provider.TryLoadCalls);
+        Assert.Equal(1, provider.TryLoadCalls);
+    }
+
+    [Fact]
+    public async Task ThrowWorkflowPersistenceResumeBlockedException_GivenBlockedSnapshot()
+    {
+        var foundryKey = Guid.NewGuid();
+        var workflowKey = Guid.NewGuid();
+        var snapshot = new WorkflowExecutionSnapshot
+        {
+            FoundryExecutionId = foundryKey,
+            WorkflowId = workflowKey,
+            WorkflowName = "Recovery-Blocked",
+            NextOperationIndex = 0,
+            Properties = new Dictionary<string, object?>
+            {
+                ["__wf_persistence_resume_blocked__"] = "Compensation did not complete"
+            }
+        };
+
+        var provider = new CountingPersistenceProvider(snapshot);
+        var smith = new CountingWorkflowSmith();
+        var workflow = WorkflowForge.CreateWorkflow("Recovery-Blocked")
+            .AddOperation("NoOp", (_, _) => Task.CompletedTask)
+            .Build();
+        using var foundry = WorkflowForge.CreateFoundry("Recovery-Blocked");
+
+        await Assert.ThrowsAsync<WorkflowPersistenceResumeBlockedException>(() =>
+            smith.ForgeWithRecoveryAsync(
+                workflow,
+                foundry,
+                provider,
+                foundryKey,
+                workflowKey,
+                new RecoveryMiddlewareOptions { Enabled = true, MaxRetryAttempts = 3 }));
+
+        Assert.Equal(0, smith.ForgeWithFoundryCalls);
     }
 
     [Fact]
@@ -208,6 +362,64 @@ public class RecoveryExtensionsShould
             });
 
         Assert.Equal(3, smith.ForgeWithFoundryCalls);
+    }
+
+    [Fact]
+    public async Task LogEachRetryAttempt_GivenLogRecoveryAttemptsEnabled()
+    {
+        var logger = new CapturingLogger();
+        var smith = new CountingWorkflowSmith { FailuresBeforeSuccess = 2 };
+        var workflow = WorkflowForge.CreateWorkflow("Recovery-LogAttempts")
+            .AddOperation("NoOp", (_, _) => Task.CompletedTask)
+            .Build();
+        using var foundry = WorkflowForge.CreateFoundry("Recovery-LogAttempts", logger);
+        var provider = new CountingPersistenceProvider();
+
+        await smith.ForgeWithRecoveryAsync(
+            workflow,
+            foundry,
+            provider,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            new RecoveryMiddlewareOptions
+            {
+                Enabled = true,
+                MaxRetryAttempts = 3,
+                BaseDelay = TimeSpan.FromMilliseconds(1),
+                UseExponentialBackoff = false,
+                LogRecoveryAttempts = true
+            });
+
+        Assert.Equal(2, logger.Warnings.Count);
+    }
+
+    [Fact]
+    public async Task NotLogRetryAttempts_GivenLogRecoveryAttemptsDisabled()
+    {
+        var logger = new CapturingLogger();
+        var smith = new CountingWorkflowSmith { FailuresBeforeSuccess = 2 };
+        var workflow = WorkflowForge.CreateWorkflow("Recovery-NoLogAttempts")
+            .AddOperation("NoOp", (_, _) => Task.CompletedTask)
+            .Build();
+        using var foundry = WorkflowForge.CreateFoundry("Recovery-NoLogAttempts", logger);
+        var provider = new CountingPersistenceProvider();
+
+        await smith.ForgeWithRecoveryAsync(
+            workflow,
+            foundry,
+            provider,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            new RecoveryMiddlewareOptions
+            {
+                Enabled = true,
+                MaxRetryAttempts = 3,
+                BaseDelay = TimeSpan.FromMilliseconds(1),
+                UseExponentialBackoff = false,
+                LogRecoveryAttempts = false
+            });
+
+        Assert.Empty(logger.Warnings);
     }
 
     [Fact]
@@ -276,7 +488,24 @@ public class RecoveryExtensionsShould
         }
     }
 
-    private sealed class CountingWorkflowSmith : IWorkflowSmith
+    /// <summary>Smith that always fails from a named method so the original stack frame is identifiable.</summary>
+    private sealed class ThrowingWorkflowSmith : CountingWorkflowSmith
+    {
+        public InvalidOperationException? LastException { get; private set; }
+
+        public override Task ForgeAsync(IWorkflow workflow, IWorkflowFoundry foundry, CancellationToken cancellationToken = default)
+        {
+            return ThrowTransientFailure();
+        }
+
+        private Task ThrowTransientFailure()
+        {
+            LastException = new InvalidOperationException("Persistent failure from test smith");
+            throw LastException;
+        }
+    }
+
+    private class CountingWorkflowSmith : IWorkflowSmith
     {
         public event EventHandler<WorkflowStartedEventArgs>? WorkflowStarted;
 
@@ -309,7 +538,7 @@ public class RecoveryExtensionsShould
             return Task.CompletedTask;
         }
 
-        public Task ForgeAsync(IWorkflow workflow, IWorkflowFoundry foundry, CancellationToken cancellationToken = default)
+        public virtual Task ForgeAsync(IWorkflow workflow, IWorkflowFoundry foundry, CancellationToken cancellationToken = default)
         {
             ForgeWithFoundryCalls++;
             WorkflowStarted?.Invoke(this, new WorkflowStartedEventArgs(foundry, DateTimeOffset.UtcNow));

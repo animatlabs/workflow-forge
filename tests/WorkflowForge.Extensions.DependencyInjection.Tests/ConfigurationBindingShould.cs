@@ -116,6 +116,24 @@ namespace WorkflowForge.Extensions.DependencyInjection.Tests
         }
 
         [Fact]
+        public void ThrowOptionsValidationException_GivenAddRecoveryConfigurationWithMaxRetryAttemptsBelowMinimum()
+        {
+            var services = new ServiceCollection();
+            var config = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["WorkflowForge:Extensions:Recovery:MaxRetryAttempts"] = "0"
+                })
+                .Build();
+
+            services.AddRecoveryConfiguration(config);
+            var provider = services.BuildServiceProvider();
+
+            Assert.Throws<OptionsValidationException>(() =>
+                provider.GetRequiredService<IOptions<RecoveryMiddlewareOptions>>().Value);
+        }
+
+        [Fact]
         public void BindCorrectly_GivenAddWorkflowForgePollyWithDefaultSection()
         {
             var services = new ServiceCollection();

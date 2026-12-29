@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using WorkflowForge.Abstractions;
 using WorkflowForge.Constants;
+using WorkflowForge.Exceptions;
 using WorkflowForge.Options.Middleware;
 
 namespace WorkflowForge.Middleware
@@ -74,6 +75,11 @@ namespace WorkflowForge.Middleware
             catch (OperationCanceledException)
             {
                 // Re-throw cancellation exceptions without logging as errors
+                throw;
+            }
+            catch (WorkflowPausedException)
+            {
+                // A pause is control flow, not a failure.
                 throw;
             }
             catch (Exception ex)

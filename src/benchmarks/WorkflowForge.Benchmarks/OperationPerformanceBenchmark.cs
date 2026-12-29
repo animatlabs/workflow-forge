@@ -112,13 +112,9 @@ public class OperationPerformanceBenchmark
     public async Task<object?> ForEachOperationSmallCollection()
     {
         var items = new[] { "Item1", "Item2", "Item3" };
-        var operation = new ForEachWorkflowOperation(
-            new[] { new FastBenchmarkOperation() },
-            TimeSpan.FromSeconds(1),
-            ForEachDataStrategy.SharedInput,
-            null,
-            "ProcessSmallItems"
-        );
+        var operation = ForEachWorkflowOperation.CreateSplitInput(
+            items.Select(_ => (IWorkflowOperation)new FastBenchmarkOperation()).ToArray(),
+            name: "ProcessSmallItems");
 
         return await operation.ForgeAsync(items, _foundry);
     }
@@ -127,13 +123,9 @@ public class OperationPerformanceBenchmark
     public async Task<object?> ForEachOperationLargeCollection()
     {
         var items = Enumerable.Range(1, 100).Select(i => $"Item{i}").ToArray();
-        var operation = new ForEachWorkflowOperation(
-            new[] { new FastBenchmarkOperation() },
-            TimeSpan.FromSeconds(30),
-            ForEachDataStrategy.SharedInput,
-            null,
-            "ProcessLargeItems"
-        );
+        var operation = ForEachWorkflowOperation.CreateSplitInput(
+            items.Select(_ => (IWorkflowOperation)new FastBenchmarkOperation()).ToArray(),
+            name: "ProcessLargeItems");
 
         return await operation.ForgeAsync(items, _foundry);
     }

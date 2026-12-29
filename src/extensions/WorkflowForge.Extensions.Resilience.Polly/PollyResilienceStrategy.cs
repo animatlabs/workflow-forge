@@ -6,6 +6,7 @@ using Polly.CircuitBreaker;
 using Polly.Retry;
 using Polly.Timeout;
 using WorkflowForge.Abstractions;
+using WorkflowForge.Exceptions;
 using WorkflowForge.Extensions.Resilience.Abstractions;
 
 namespace WorkflowForge.Extensions.Resilience.Polly
@@ -60,6 +61,11 @@ namespace WorkflowForge.Extensions.Resilience.Polly
                 _logger?.LogError(ex, "Operation timed out");
                 throw;
             }
+            catch (WorkflowPausedException)
+            {
+                // A pause is control flow, not a failure.
+                throw;
+            }
             catch (Exception ex)
             {
                 _logger?.LogError(ex, "Operation failed after resilience policies were applied");
@@ -88,6 +94,11 @@ namespace WorkflowForge.Extensions.Resilience.Polly
             catch (TimeoutRejectedException ex)
             {
                 _logger?.LogError(ex, "Operation timed out");
+                throw;
+            }
+            catch (WorkflowPausedException)
+            {
+                // A pause is control flow, not a failure.
                 throw;
             }
             catch (Exception ex)
@@ -133,7 +144,7 @@ namespace WorkflowForge.Extensions.Resilience.Polly
             var pipeline = new ResiliencePipelineBuilder()
                 .AddRetry(new RetryStrategyOptions
                 {
-                    ShouldHandle = new PredicateBuilder().Handle<Exception>(ex => !(ex is OperationCanceledException)),
+                    ShouldHandle = new PredicateBuilder().Handle<Exception>(ex => !(ex is OperationCanceledException or WorkflowPausedException)),
                     MaxRetryAttempts = maxRetryAttempts,
                     Delay = delay,
                     MaxDelay = maxDelayValue,
@@ -154,7 +165,7 @@ namespace WorkflowForge.Extensions.Resilience.Polly
         /// <summary>
         /// Creates a resilience strategy with circuit breaker policy.
         /// </summary>
-        /// <param name="failureThreshold">Number of failures before opening the circuit.</param>
+        /// <param name="failureThreshold">Number of failures expected within the minimum-throughput sampling window.</param>
         /// <param name="durationOfBreak">Duration to keep the circuit open.</param>
         /// <param name="minimumThroughput">Minimum number of actions in the time window.</param>
         /// <param name="logger">Optional logger for strategy events.</param>
@@ -166,13 +177,14 @@ namespace WorkflowForge.Extensions.Resilience.Polly
             IWorkflowForgeLogger? logger = null)
         {
             var breakDuration = durationOfBreak ?? TimeSpan.FromSeconds(30);
+            var throughput = Math.Max(2, minimumThroughput);
 
             var pipeline = new ResiliencePipelineBuilder()
                 .AddCircuitBreaker(new CircuitBreakerStrategyOptions
                 {
-                    ShouldHandle = new PredicateBuilder().Handle<Exception>(ex => !(ex is OperationCanceledException)),
-                    FailureRatio = failureThreshold / 10.0, // Convert to ratio
-                    MinimumThroughput = minimumThroughput,
+                    ShouldHandle = new PredicateBuilder().Handle<Exception>(ex => !(ex is OperationCanceledException or WorkflowPausedException)),
+                    FailureRatio = Math.Min(1.0, failureThreshold / (double)throughput),
+                    MinimumThroughput = throughput,
                     BreakDuration = breakDuration,
                     OnOpened = args =>
                     {
@@ -197,12 +209,14 @@ namespace WorkflowForge.Extensions.Resilience.Polly
 
         /// <summary>
         /// Creates a comprehensive resilience strategy combining retry, circuit breaker, and timeout.
+        /// The strategies are composed retry (outermost), circuit breaker, timeout (innermost), so
+        /// each attempt gets its own timeout and an open circuit fast-fails without burning retries.
         /// </summary>
         /// <param name="maxRetryAttempts">Maximum number of retry attempts.</param>
         /// <param name="baseDelay">Base delay for exponential backoff.</param>
-        /// <param name="circuitBreakerThreshold">Circuit breaker failure threshold.</param>
+        /// <param name="circuitBreakerThreshold">Number of consecutive failures before the circuit opens.</param>
         /// <param name="circuitBreakerDuration">Circuit breaker open duration.</param>
-        /// <param name="timeoutDuration">Operation timeout duration.</param>
+        /// <param name="timeoutDuration">Per-attempt timeout duration.</param>
         /// <param name="logger">Optional logger for strategy events.</param>
         /// <returns>A new comprehensive Polly resilience strategy.</returns>
         public static PollyResilienceStrategy CreateComprehensivePolicy(
@@ -218,10 +232,9 @@ namespace WorkflowForge.Extensions.Resilience.Polly
             var timeout = timeoutDuration ?? TimeSpan.FromSeconds(10);
 
             var pipeline = new ResiliencePipelineBuilder()
-                .AddTimeout(timeout)
                 .AddRetry(new RetryStrategyOptions
                 {
-                    ShouldHandle = new PredicateBuilder().Handle<Exception>(ex => !(ex is OperationCanceledException || ex is TimeoutRejectedException)),
+                    ShouldHandle = new PredicateBuilder().Handle<Exception>(ex => !(ex is OperationCanceledException or WorkflowPausedException || ex is BrokenCircuitException)),
                     MaxRetryAttempts = maxRetryAttempts,
                     Delay = delay,
                     BackoffType = DelayBackoffType.Exponential,
@@ -235,9 +248,9 @@ namespace WorkflowForge.Extensions.Resilience.Polly
                 })
                 .AddCircuitBreaker(new CircuitBreakerStrategyOptions
                 {
-                    ShouldHandle = new PredicateBuilder().Handle<Exception>(ex => !(ex is OperationCanceledException)),
-                    FailureRatio = circuitBreakerThreshold / 10.0,
-                    MinimumThroughput = 5,
+                    ShouldHandle = new PredicateBuilder().Handle<Exception>(ex => !(ex is OperationCanceledException or WorkflowPausedException)),
+                    FailureRatio = 1.0,
+                    MinimumThroughput = Math.Max(2, circuitBreakerThreshold),
                     BreakDuration = breakDuration,
                     OnOpened = args =>
                     {
@@ -250,6 +263,7 @@ namespace WorkflowForge.Extensions.Resilience.Polly
                         return default;
                     }
                 })
+                .AddTimeout(timeout)
                 .Build();
 
             return new PollyResilienceStrategy(pipeline, "PollyComprehensive", logger);

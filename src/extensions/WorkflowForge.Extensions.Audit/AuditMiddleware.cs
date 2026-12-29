@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using WorkflowForge.Abstractions;
 using WorkflowForge.Constants;
+using WorkflowForge.Exceptions;
 using WorkflowForge.Extensions.Audit.Options;
 
 namespace WorkflowForge.Extensions.Audit
@@ -49,7 +50,6 @@ namespace WorkflowForge.Extensions.Audit
             CancellationToken cancellationToken = default)
         {
             var startTime = _timeProvider.UtcNow;
-            var stopwatch = Stopwatch.StartNew();
 
             // Prefer the live workflow name from the foundry (the framework never writes the
             // WorkflowName property key). Fall back to the property (if a caller set it) then Unknown.
@@ -59,7 +59,8 @@ namespace WorkflowForge.Extensions.Audit
                     : null)
                 ?? FoundryPropertyKeys.UnknownValue;
 
-            // Log operation started
+            // Log operation started. Audit writes use CancellationToken.None: the audit trail must
+            // record cancelled operations too, so it must not depend on the operation's token.
             await WriteAuditEntryAsync(
                 foundry.ExecutionId,
                 workflowName,
@@ -71,8 +72,10 @@ namespace WorkflowForge.Extensions.Audit
                 null,
                 null,
                 inputData,
-                null,
-                cancellationToken).ConfigureAwait(false);
+                null).ConfigureAwait(false);
+
+            // Measure the operation only: audit write latency must not inflate the recorded duration.
+            var stopwatch = Stopwatch.StartNew();
 
             try
             {
@@ -91,10 +94,28 @@ namespace WorkflowForge.Extensions.Audit
                     null,
                     stopwatch.ElapsedMilliseconds,
                     inputData,
-                    result,
-                    cancellationToken).ConfigureAwait(false);
+                    result).ConfigureAwait(false);
 
                 return result;
+            }
+            catch (WorkflowPausedException)
+            {
+                stopwatch.Stop();
+
+                await WriteAuditEntryAsync(
+                    foundry.ExecutionId,
+                    workflowName,
+                    operation.Name,
+                    AuditEventType.OperationPaused,
+                    "Paused",
+                    foundry,
+                    _timeProvider.UtcNow,
+                    null,
+                    stopwatch.ElapsedMilliseconds,
+                    inputData,
+                    null).ConfigureAwait(false);
+
+                throw;
             }
             catch (Exception ex)
             {
@@ -112,10 +133,26 @@ namespace WorkflowForge.Extensions.Audit
                     ex.Message,
                     stopwatch.ElapsedMilliseconds,
                     inputData,
-                    null,
-                    cancellationToken).ConfigureAwait(false);
+                    null).ConfigureAwait(false);
 
                 throw;
+            }
+        }
+
+        private static string? SafeToString(object? value)
+        {
+            if (value == null)
+            {
+                return null;
+            }
+
+            try
+            {
+                return value.ToString();
+            }
+            catch (Exception ex)
+            {
+                return $"<ToString failed: {ex.GetType().Name}>";
             }
         }
 
@@ -130,59 +167,59 @@ namespace WorkflowForge.Extensions.Audit
             string? errorMessage,
             long? durationMs,
             object? inputData,
-            object? outputData,
-            CancellationToken cancellationToken)
+            object? outputData)
         {
-            var minimal = _options.DetailLevel == AuditDetailLevel.Minimal;
-            var metadata = new System.Collections.Generic.Dictionary<string, object?>();
-
-            if (!minimal)
+            try
             {
-                if (_options.DetailLevel >= AuditDetailLevel.Verbose)
+                var minimal = _options.DetailLevel == AuditDetailLevel.Minimal;
+                var metadata = new System.Collections.Generic.Dictionary<string, object?>();
+
+                if (!minimal)
                 {
-                    foreach (var prop in foundry.Properties)
+                    if (_options.DetailLevel >= AuditDetailLevel.Verbose)
                     {
-                        metadata[prop.Key] = prop.Value;
+                        foreach (var prop in foundry.Properties)
+                        {
+                            metadata[prop.Key] = prop.Value;
+                        }
+                    }
+
+                    if (_options.IncludeTimestamps)
+                    {
+                        metadata["AuditTimestamp"] = timestamp;
+                    }
+
+                    if (_options.IncludeUserContext && !string.IsNullOrEmpty(_initiatedBy))
+                    {
+                        metadata["InitiatedBy"] = _initiatedBy;
+                    }
+
+                    if (_options.LogDataPayloads || _options.DetailLevel == AuditDetailLevel.Complete)
+                    {
+                        metadata["InputData"] = SafeToString(inputData);
+                        metadata["OutputData"] = SafeToString(outputData);
                     }
                 }
 
-                if (_options.IncludeTimestamps)
-                {
-                    metadata["AuditTimestamp"] = timestamp;
-                }
+                var entry = new AuditEntry(
+                    executionId,
+                    workflowName,
+                    operationName,
+                    eventType,
+                    status,
+                    minimal ? null : _initiatedBy,
+                    metadata,
+                    errorMessage,
+                    minimal ? null : durationMs,
+                    timestamp);
 
-                if (_options.IncludeUserContext && !string.IsNullOrEmpty(_initiatedBy))
-                {
-                    metadata["InitiatedBy"] = _initiatedBy;
-                }
-
-                if (_options.LogDataPayloads || _options.DetailLevel == AuditDetailLevel.Complete)
-                {
-                    metadata["InputData"] = inputData?.ToString();
-                    metadata["OutputData"] = outputData?.ToString();
-                }
-            }
-
-            var entry = new AuditEntry(
-                executionId,
-                workflowName,
-                operationName,
-                eventType,
-                status,
-                minimal ? null : _initiatedBy,
-                metadata,
-                errorMessage,
-                minimal ? null : durationMs,
-                timestamp);
-
-            try
-            {
-                await _auditProvider.WriteAuditEntryAsync(entry, cancellationToken).ConfigureAwait(false);
+                await _auditProvider.WriteAuditEntryAsync(entry, CancellationToken.None).ConfigureAwait(false);
+                await _auditProvider.FlushAsync(CancellationToken.None).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
-                // Audit failures should not break workflow execution
-                foundry.Logger.LogError("Failed to write audit entry: {ErrorMessage}", ex.Message);
+                // Audit failures should not break workflow execution.
+                foundry.Logger.LogError(ex, "Failed to write audit entry");
             }
         }
     }

@@ -55,7 +55,7 @@ public class CompensationBehaviorSample : ISample
         {
             await smith.ForgeAsync(workflow, foundry);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!throwOnCompensationError)
         {
             Console.WriteLine($"Workflow failed as expected: {ex.GetType().Name} - {ex.Message}");
         }

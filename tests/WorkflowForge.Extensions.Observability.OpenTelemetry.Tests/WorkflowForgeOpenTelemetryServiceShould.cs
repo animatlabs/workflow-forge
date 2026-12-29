@@ -50,6 +50,16 @@ namespace WorkflowForge.Extensions.Observability.OpenTelemetry.Tests
         }
 
         [Fact]
+        public void ThrowArgumentExceptionNamingOptions_GivenOptionsWithNullServiceName()
+        {
+            var ex = Assert.Throws<ArgumentException>(() =>
+                new WorkflowForgeOpenTelemetryService(new WorkflowForgeOpenTelemetryOptions { ServiceName = null! }));
+
+            Assert.Equal("options", ex.ParamName);
+            Assert.Contains("service name", ex.Message, StringComparison.OrdinalIgnoreCase);
+        }
+
+        [Fact]
         public void UseProvidedLogger_GivenLogger()
         {
             using var service = new WorkflowForgeOpenTelemetryService("TestService", "1.0.0", _loggerMock.Object);

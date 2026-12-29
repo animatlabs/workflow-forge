@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using WorkflowForge.Abstractions;
 using WorkflowForge.Extensions.Resilience.Abstractions;
@@ -68,6 +69,124 @@ public class PollyFromOptionsCoverageShould
         var middleware = PollyMiddleware.FromOptions(options, TestNullLogger.Instance);
 
         Assert.Equal("Polly(circuitBreaker)", middleware.Name);
+    }
+
+    [Fact]
+    public async Task OpenTheCircuit_GivenFromOptionsBreakerWithEnoughFailures()
+    {
+        var options = new PollyMiddlewareOptions
+        {
+            Retry = { IsEnabled = false },
+            CircuitBreaker = { IsEnabled = true, FailureThreshold = 2, MinimumThroughput = 2, BreakDuration = TimeSpan.FromSeconds(5) }
+        };
+        var middleware = PollyMiddleware.FromOptions(options, TestNullLogger.Instance);
+
+        using var foundry = WorkflowForge.CreateFoundry("PollyBreaker");
+        var workflow = WorkflowForge.CreateWorkflow("PollyBreaker")
+            .AddOperation("always-fails", (_, _) => throw new InvalidOperationException("fail"))
+            .Build();
+        foundry.AddMiddleware(middleware);
+        using var smith = WorkflowForge.CreateSmith();
+
+        for (var i = 0; i < 2; i++)
+        {
+            await Assert.ThrowsAnyAsync<Exception>(() => smith.ForgeAsync(workflow, foundry));
+        }
+
+        var ex = await Assert.ThrowsAnyAsync<Exception>(() => smith.ForgeAsync(workflow, foundry));
+        Assert.Equal("BrokenCircuitException", ex.GetType().Name);
+    }
+
+    [Fact]
+    public async Task OpenTheCircuitOnlyAfterTheWholeThroughputWindowFails_GivenFailureThresholdExceedsMinimumThroughput()
+    {
+        var options = new PollyMiddlewareOptions
+        {
+            Retry = { IsEnabled = false },
+            CircuitBreaker = { IsEnabled = true, FailureThreshold = 20, MinimumThroughput = 10, BreakDuration = TimeSpan.FromSeconds(5) }
+        };
+        var middleware = PollyMiddleware.FromOptions(options, TestNullLogger.Instance);
+
+        using var foundry = WorkflowForge.CreateFoundry("PollyBreakerClamp");
+        var workflow = WorkflowForge.CreateWorkflow("PollyBreakerClamp")
+            .AddOperation("always-fails", (_, _) => throw new InvalidOperationException("fail"))
+            .Build();
+        foundry.AddMiddleware(middleware);
+        using var smith = WorkflowForge.CreateSmith();
+
+        // Threshold 20 with a 10-call window maps to ratio 1.0: the circuit
+        // stays closed until every call in the window has failed. (WorkflowForge
+        // wraps operation failures in WorkflowOperationException.)
+        for (var i = 0; i < 10; i++)
+        {
+            var before = await Assert.ThrowsAnyAsync<Exception>(() => smith.ForgeAsync(workflow, foundry));
+            Assert.Equal("WorkflowOperationException", before.GetType().Name);
+        }
+
+        var after = await Assert.ThrowsAnyAsync<Exception>(() => smith.ForgeAsync(workflow, foundry));
+        Assert.Equal("BrokenCircuitException", after.GetType().Name);
+    }
+
+    [Fact]
+    public async Task HonorThePerPolicyIsEnabledFlags_GivenComprehensiveMode()
+    {
+        var options = new PollyMiddlewareOptions
+        {
+            EnableComprehensivePolicies = true,
+            Retry = { IsEnabled = true, MaxRetryAttempts = 2, BaseDelay = TimeSpan.FromMilliseconds(10), UseJitter = false },
+            CircuitBreaker = { IsEnabled = false },
+            Timeout = { IsEnabled = false, DefaultTimeout = TimeSpan.FromMilliseconds(50) }
+        };
+        var middleware = PollyMiddleware.FromOptions(options, TestNullLogger.Instance);
+
+        using var foundry = WorkflowForge.CreateFoundry("PollyCompFlags");
+        var attempts = 0;
+        var workflow = WorkflowForge.CreateWorkflow("PollyCompFlags")
+            .AddOperation("slow-fails", async (_, _) =>
+            {
+                attempts++;
+                await Task.Delay(TimeSpan.FromMilliseconds(300));
+                throw new InvalidOperationException("fail");
+            })
+            .Build();
+        foundry.AddMiddleware(middleware);
+        using var smith = WorkflowForge.CreateSmith();
+
+        // Timeout is disabled, so each 300ms attempt must not be rejected by the
+        // 50ms DefaultTimeout even though comprehensive mode is on (a timeout
+        // would also stop the retry since retries do not handle timeouts); retry
+        // is enabled, so the operation runs 3 times in total.
+        await Assert.ThrowsAnyAsync<Exception>(() => smith.ForgeAsync(workflow, foundry));
+
+        Assert.Equal(3, attempts);
+    }
+
+    [Fact]
+    public async Task HonorTheConfiguredMinimumThroughput_GivenComprehensiveModeWithBreaker()
+    {
+        var options = new PollyMiddlewareOptions
+        {
+            EnableComprehensivePolicies = true,
+            Retry = { IsEnabled = false },
+            CircuitBreaker = { IsEnabled = true, FailureThreshold = 3, MinimumThroughput = 3, BreakDuration = TimeSpan.FromSeconds(5) },
+            Timeout = { IsEnabled = false }
+        };
+        var middleware = PollyMiddleware.FromOptions(options, TestNullLogger.Instance);
+
+        using var foundry = WorkflowForge.CreateFoundry("PollyCompBreaker");
+        var workflow = WorkflowForge.CreateWorkflow("PollyCompBreaker")
+            .AddOperation("always-fails", (_, _) => throw new InvalidOperationException("fail"))
+            .Build();
+        foundry.AddMiddleware(middleware);
+        using var smith = WorkflowForge.CreateSmith();
+
+        for (var i = 0; i < 3; i++)
+        {
+            await Assert.ThrowsAnyAsync<Exception>(() => smith.ForgeAsync(workflow, foundry));
+        }
+
+        var ex = await Assert.ThrowsAnyAsync<Exception>(() => smith.ForgeAsync(workflow, foundry));
+        Assert.Equal("BrokenCircuitException", ex.GetType().Name);
     }
 
     [Fact]

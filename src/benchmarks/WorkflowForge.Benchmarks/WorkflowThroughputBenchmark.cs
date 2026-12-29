@@ -141,13 +141,11 @@ public class WorkflowThroughputBenchmark
         var items = Enumerable.Range(1, OperationCount).Select(i => $"Item{i}").ToArray();
         foundry.Properties["items"] = items;
 
-        foundry.WithOperation(new ForEachWorkflowOperation(
-            new[] { new LightweightOperation("ProcessItem") },
-            TimeSpan.FromSeconds(30),
-            ForEachDataStrategy.SharedInput,
-            null, // maxConcurrency
-            "ProcessAllItems"
-        ));
+        foundry
+            .WithOperation(DelegateWorkflowOperation.FromSync("LoadItems", _ => items))
+            .WithOperation(ForEachWorkflowOperation.CreateSplitInput(
+                items.Select(_ => (IWorkflowOperation)new LightweightOperation("ProcessItem")).ToArray(),
+                name: "ProcessAllItems"));
 
         await foundry.ForgeAsync();
         return $"Processed {items.Length} items";

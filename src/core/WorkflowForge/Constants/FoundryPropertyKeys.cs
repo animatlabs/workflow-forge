@@ -143,5 +143,22 @@ namespace WorkflowForge.Constants
         internal const string ValidationErrors = "Validation.Errors";
 
         #endregion Validation
+
+        #region Persistence interop
+
+        // Framework-reserved keys use the __wf_*__ prefix (see also PersistenceMiddleware internal keys).
+        // Written by WorkflowSmith during compensation; read by persistence middleware when resuming.
+
+        /// <summary>
+        /// List of operation indices successfully undone during compensation (custom <c>RestoreAsync</c>).
+        /// </summary>
+        internal const string PersistenceCompensatedIndices = "__wf_persistence_compensated_indices__";
+
+        /// <summary>
+        /// When set, resume must not proceed because compensation left workflow state unknown.
+        /// </summary>
+        internal const string PersistenceResumeBlockedReason = "__wf_persistence_resume_blocked__";
+
+        #endregion Persistence interop
     }
 }

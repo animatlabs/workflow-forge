@@ -134,10 +134,14 @@ namespace WorkflowForge.Extensions
                 throw new ArgumentNullException(nameof(foundry));
             if (operations == null)
                 throw new ArgumentNullException(nameof(operations));
-            if (operations.Any(op => op == null))
+
+            // Materialize once: the caller's sequence may be a lazy generator, so validating and
+            // adding must not enumerate it twice.
+            var operationList = operations.ToList();
+            if (operationList.Contains(null!))
                 throw new ArgumentException("Operations collection contains null elements.", nameof(operations));
 
-            foreach (var operation in operations)
+            foreach (var operation in operationList)
             {
                 foundry.AddOperation(operation);
             }
@@ -171,8 +175,8 @@ namespace WorkflowForge.Extensions
         /// <param name="action">The action to execute. Takes the foundry as parameter.</param>
         /// <param name="restoreAction">Optional asynchronous restoration action for compensation.</param>
         /// <returns>The same foundry instance for method chaining.</returns>
-        /// <exception cref="ArgumentNullException">Thrown when foundry, name, or action is null.</exception>
-        /// <exception cref="ArgumentException">Thrown when name is empty or whitespace.</exception>
+        /// <exception cref="ArgumentNullException">Thrown when foundry or action is null.</exception>
+        /// <exception cref="ArgumentException">Thrown when name is null, empty, or whitespace.</exception>
         public static IWorkflowFoundry WithOperation(this IWorkflowFoundry foundry, string name, Func<IWorkflowFoundry, Task> action, Func<IWorkflowFoundry, Task>? restoreAction = null)
         {
             if (foundry == null)
@@ -204,8 +208,8 @@ namespace WorkflowForge.Extensions
         /// <param name="action">The synchronous action to execute. Takes the foundry as parameter.</param>
         /// <param name="restoreAction">Optional synchronous restoration action for compensation.</param>
         /// <returns>The same foundry instance for method chaining.</returns>
-        /// <exception cref="ArgumentNullException">Thrown when foundry, name, or action is null.</exception>
-        /// <exception cref="ArgumentException">Thrown when name is empty or whitespace.</exception>
+        /// <exception cref="ArgumentNullException">Thrown when foundry or action is null.</exception>
+        /// <exception cref="ArgumentException">Thrown when name is null, empty, or whitespace.</exception>
         public static IWorkflowFoundry WithOperation(this IWorkflowFoundry foundry, string name, Action<IWorkflowFoundry> action, Action<IWorkflowFoundry>? restoreAction = null)
         {
             if (foundry == null)

@@ -2,15 +2,26 @@
 """
 Pre-flight checks mirroring .github/workflows/pages.yml (build only, no deploy).
 
+Runs the flat docs build (scripts/build_docs.py) and then asserts:
+
+  - the DocFX/Jekyll regression checks (API URL layout, branding) still hold
+  - the flat site home and API pages are present and indexable
+  - the navbar version badge is present and no version selector leaks in
+  - no versioned (semver) or `latest/` directories ship in the deploy output
+  - no project/audit artifacts leak into the deploy output
+
 Exits non-zero on first failure.
 """
 
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
+
+SEMVER_DIR = re.compile(r"\d+\.\d+\.\d+")
 
 
 def _root() -> Path:
@@ -99,6 +110,57 @@ def _regression_checks(root: Path) -> list[str]:
     return errors
 
 
+def _artifact_violations(site: Path) -> list[str]:
+    """No project/audit artifacts may ship in the deploy output."""
+    violations: list[str] = []
+    banned_suffixes = (".cs", ".csproj", ".sln", ".pdb", ".dll", ".nupkg", ".snk")
+    # Name patterns are matched on the basename of non-HTML files only: the API
+    # pages legitimately include WorkflowForge.Extensions.Audit.*.html.
+    banned_name_parts = ("audit", "scorecard", "findings", "gemfile")
+    for path in site.rglob("*"):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(site).as_posix()
+        lowered = rel.lower()
+        if lowered.endswith(banned_suffixes):
+            violations.append(f"deploy output contains project artifact: {rel}")
+        elif "worktree" in lowered:
+            violations.append(f"deploy output contains project artifact: {rel}")
+        elif not lowered.endswith(".html") and any(
+            part in path.name.lower() for part in banned_name_parts
+        ):
+            violations.append(f"deploy output contains project artifact: {rel}")
+    return violations
+
+
+def _flat_checks(site: Path) -> list[str]:
+    errors: list[str] = []
+
+    home = site / "index.html"
+    if not home.is_file():
+        errors.append("missing site home: docs/_site/index.html")
+        return errors
+    home_text = home.read_text(encoding="utf-8", errors="replace")
+
+    if 'class="version-badge"' not in home_text:
+        errors.append("home page missing the navbar version badge")
+    if 'id="wf-version-selector"' in home_text:
+        errors.append("home page must not contain a version selector")
+    if "noindex" in home_text:
+        errors.append("home page must not be noindex")
+    if not (site / "sitemap.xml").is_file():
+        errors.append("missing docs/_site/sitemap.xml")
+
+    if (site / "latest").exists():
+        errors.append("docs/_site must not contain a latest/ directory")
+    for child in site.iterdir():
+        if child.is_dir() and SEMVER_DIR.fullmatch(child.name):
+            errors.append(f"versioned directory in deploy output: {child.name}/")
+
+    errors.extend(_artifact_violations(site))
+    return errors
+
+
 def main() -> int:
     root = _root()
     py = sys.executable
@@ -127,6 +189,7 @@ def main() -> int:
         return 1
 
     regressions = _regression_checks(root)
+    regressions += _flat_checks(root / "docs" / "_site")
     if regressions:
         print("error: doc regression checks failed:", file=sys.stderr)
         for msg in regressions:

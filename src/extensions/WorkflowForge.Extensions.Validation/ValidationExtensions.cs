@@ -19,6 +19,7 @@ namespace WorkflowForge.Extensions.Validation
         /// <param name="options">Configuration options for validation behavior.</param>
         /// <returns>The foundry for method chaining.</returns>
         /// <exception cref="ArgumentNullException">Thrown when required parameters are null.</exception>
+        /// <exception cref="InvalidOperationException">Thrown when the options are invalid (see <see cref="ValidationMiddlewareOptions.Validate"/>).</exception>
         public static IWorkflowFoundry UseValidation<T>(
             this IWorkflowFoundry foundry,
             Func<IWorkflowFoundry, T?> dataExtractor,
@@ -36,6 +37,8 @@ namespace WorkflowForge.Extensions.Validation
                 foundry.Logger.LogInformation("Validation middleware is disabled via configuration");
                 return foundry;
             }
+
+            ThrowIfOptionsInvalid(options);
 
             var middleware = new ValidationMiddleware(
                 foundry.Logger,
@@ -57,6 +60,7 @@ namespace WorkflowForge.Extensions.Validation
         /// <param name="options">Configuration options for validation behavior.</param>
         /// <returns>The foundry for method chaining.</returns>
         /// <exception cref="ArgumentNullException">Thrown when required parameters are null.</exception>
+        /// <exception cref="InvalidOperationException">Thrown when the options are invalid (see <see cref="ValidationMiddlewareOptions.Validate"/>).</exception>
         public static IWorkflowFoundry UseValidation<T>(
             this IWorkflowFoundry foundry,
             IWorkflowValidator<T> validator,
@@ -77,6 +81,8 @@ namespace WorkflowForge.Extensions.Validation
                 foundry.Logger.LogInformation("Validation middleware is disabled via configuration");
                 return foundry;
             }
+
+            ThrowIfOptionsInvalid(options);
 
             var middleware = new ValidationMiddleware(
                 foundry.Logger,
@@ -148,6 +154,16 @@ namespace WorkflowForge.Extensions.Validation
             }
 
             return result;
+        }
+
+        private static void ThrowIfOptionsInvalid(ValidationMiddlewareOptions options)
+        {
+            var errors = options.Validate();
+            if (errors.Count > 0)
+            {
+                throw new InvalidOperationException(
+                    "Invalid Validation middleware options: " + string.Join(" ", errors));
+            }
         }
     }
 

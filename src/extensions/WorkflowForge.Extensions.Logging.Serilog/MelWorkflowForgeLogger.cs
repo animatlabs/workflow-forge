@@ -132,7 +132,13 @@ namespace WorkflowForge.Extensions.Logging.Serilog
 
         public IDisposable BeginScope<TState>(TState state, IDictionary<string, string>? properties = null)
         {
-            return PushScope(properties);
+            if (properties != null && properties.Count > 0)
+                return _logger.BeginScope(properties) ?? NoOpDisposable.Instance;
+
+            if (state is not null)
+                return _logger.BeginScope<object>(state) ?? NoOpDisposable.Instance;
+
+            return NoOpDisposable.Instance;
         }
 
         private IDisposable PushScope(IDictionary<string, string>? properties)

@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using WorkflowForge.Abstractions;
+using WorkflowForge.Extensions.Observability.HealthChecks.Abstractions;
 using WorkflowForge.Loggers;
 
 namespace WorkflowForge.Extensions.Observability.HealthChecks.Tests;
@@ -73,18 +74,29 @@ public class WorkflowFoundryHealthCheckExtensionsShould
     }
 
     [Fact]
+    public void ThrowArgumentOutOfRangeException_GivenCreateHealthCheckServiceWithZeroInterval()
+    {
+        var foundryMock = new Mock<IWorkflowFoundry>();
+        foundryMock.Setup(f => f.Logger).Returns(new ConsoleLogger("Test"));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            foundryMock.Object.CreateHealthCheckService(TimeSpan.Zero));
+    }
+
+    [Fact]
     public async Task ReturnOverallStatus_GivenCheckFoundryHealthAsyncWithValidArgs()
     {
         var foundryMock = new Mock<IWorkflowFoundry>();
         foundryMock.Setup(f => f.Logger).Returns(new ConsoleLogger("Test"));
         var logger = new ConsoleLogger("Test");
         var healthCheckService = new HealthCheckService(logger, registerBuiltInHealthChecks: false);
-        healthCheckService.RegisterHealthCheck(new MemoryHealthCheck());
+        healthCheckService.RegisterHealthCheck(new FixedStatusHealthCheck("Deterministic", HealthStatus.Degraded));
 
         var status = await foundryMock.Object.CheckFoundryHealthAsync(healthCheckService);
 
-        Assert.True(status == HealthStatus.Healthy || status == HealthStatus.Degraded,
-            $"Expected Healthy or Degraded, got {status}");
+        // A fixed-status check keeps the assertion deterministic; the built-in checks
+        // report environment-dependent statuses (see MemoryHealthCheckShould).
+        Assert.Equal(HealthStatus.Degraded, status);
     }
 
     [Fact]
@@ -101,5 +113,23 @@ public class WorkflowFoundryHealthCheckExtensionsShould
 
         await Assert.ThrowsAsync<OperationCanceledException>(async () =>
             await foundryMock.Object.CheckFoundryHealthAsync(healthCheckService, cts.Token));
+    }
+
+    private sealed class FixedStatusHealthCheck : IHealthCheck
+    {
+        public FixedStatusHealthCheck(string name, HealthStatus status)
+        {
+            Name = name;
+            Status = status;
+        }
+
+        private HealthStatus Status { get; }
+
+        public string Name { get; }
+
+        public string Description => "Returns a fixed status for testing";
+
+        public Task<HealthCheckResult> CheckHealthAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult(new HealthCheckResult(Status, "fixed status"));
     }
 }

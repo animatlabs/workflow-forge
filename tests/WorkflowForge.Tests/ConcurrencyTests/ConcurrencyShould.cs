@@ -6,7 +6,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using WorkflowForge.Abstractions;
 using WorkflowForge.Operations;
-using Xunit.Abstractions;
 
 namespace WorkflowForge.Tests.ConcurrencyTests;
 
@@ -43,7 +42,8 @@ public class ConcurrencyShould
             }));
         }
 
-        // Create multiple foundries to test concurrent access
+        // Create multiple foundries to test concurrent access.
+        // Operation instances are deliberately shared across foundries to exercise operation thread-safety.
         var foundries = new List<WorkflowFoundry>();
         for (int i = 0; i < 10; i++)
         {
@@ -52,32 +52,43 @@ public class ConcurrencyShould
             foundries.Add(foundry);
         }
 
-        // Act - Execute operations in parallel across foundries
-        var tasks = new List<Task>();
-        foreach (var foundry in foundries)
+        try
         {
-            foundry.ReplaceOperations(operations.Take(10));
-            tasks.Add(Task.Run(async () =>
+            // Act - Execute operations in parallel across foundries
+            var tasks = new List<Task>();
+            foreach (var foundry in foundries)
             {
-                try
+                foundry.ReplaceOperations(operations.Take(10));
+                tasks.Add(Task.Run(async () =>
                 {
-                    await foundry.ForgeAsync();
-                }
-                catch (Exception ex)
-                {
-                    lock (exceptions)
+                    try
                     {
-                        exceptions.Add(ex);
+                        await foundry.ForgeAsync();
                     }
-                }
-            }));
+                    catch (Exception ex)
+                    {
+                        lock (exceptions)
+                        {
+                            exceptions.Add(ex);
+                        }
+                    }
+                }));
+            }
+
+            await Task.WhenAll(tasks);
+
+            // Assert - 10 foundries x 10 operations must all complete; skipped operations would fail this
+            Assert.Empty(exceptions);
+            Assert.Equal(operationCount, completedCount);
+            _output.WriteLine($"Completed operations: {completedCount}");
         }
-
-        await Task.WhenAll(tasks);
-
-        // Assert
-        Assert.Empty(exceptions);
-        _output.WriteLine($"Completed operations: {completedCount}");
+        finally
+        {
+            foreach (var foundry in foundries)
+            {
+                foundry.Dispose();
+            }
+        }
     }
 
     [Fact]
@@ -86,7 +97,7 @@ public class ConcurrencyShould
         // Arrange
         const int threadCount = 50;
         var data = new ConcurrentDictionary<string, object?>();
-        var foundry = new WorkflowFoundry(Guid.NewGuid(), data);
+        using var foundry = new WorkflowFoundry(Guid.NewGuid(), data);
 
         // Act - Multiple threads accessing foundry data concurrently
         var tasks = new List<Task>();
@@ -121,23 +132,24 @@ public class ConcurrencyShould
     }
 
     [Fact]
-    public async Task MaintainDataIntegrity_GivenConcurrentOperationExecution()
+    public async Task MaintainDataIntegrity_GivenSequentialOperationExecution()
     {
         // Arrange
-        var data = new ConcurrentDictionary<string, object?>();
-        var foundry = new WorkflowFoundry(Guid.NewGuid(), data);
+        using var foundry = new WorkflowFoundry(Guid.NewGuid(), new ConcurrentDictionary<string, object?>());
 
         foundry.Properties["counter"] = 0;
 
-        // Create operations that increment a shared counter
+        // Create operations that increment the foundry counter.
+        // The read-delay-write increment below is deliberately non-atomic, but WorkflowFoundry.ForgeAsync
+        // executes operations sequentially in the order they were added, so the increments can never
+        // interleave and the counter must land exactly on the operation count.
         var operations = new List<IWorkflowOperation>();
         for (int i = 0; i < 100; i++)
         {
             operations.Add(new DelegateWorkflowOperation<object, int>($"IncrementOperation{i}", async (input, foundryRef, cancellationToken) =>
             {
-                await Task.Delay(1); // Small delay to increase chance of race conditions
+                await Task.Delay(1);
 
-                // Simulate non-atomic increment
                 var current = (int)(foundryRef.Properties["counter"] ?? 0);
                 await Task.Delay(1);
                 foundryRef.Properties["counter"] = current + 1;
@@ -156,11 +168,62 @@ public class ConcurrencyShould
 
         // Assert
         var finalCount = (int)(foundry.Properties["counter"] ?? 0);
+        Assert.Equal(100, finalCount);
+    }
 
-        // Note: This test might reveal race conditions in data access
-        // The count might be less than 100 due to race conditions
-        _output.WriteLine($"Final counter value: {finalCount}");
-        _output.WriteLine($"Expected: 100, Actual: {finalCount}");
+    [Fact]
+    public async Task MaintainDataIntegrity_GivenConcurrentFoundriesSharingState()
+    {
+        // Arrange - foundries genuinely run in parallel here; each operation performs an atomic
+        // Interlocked increment on one shared counter, so the exact final count is deterministic.
+        const int foundryCount = 10;
+        const int operationsPerFoundry = 10;
+        var counter = 0;
+        var exceptions = new ConcurrentBag<Exception>();
+        var foundries = new List<WorkflowFoundry>();
+
+        for (int i = 0; i < foundryCount; i++)
+        {
+            var foundry = new WorkflowFoundry(Guid.NewGuid(), new ConcurrentDictionary<string, object?>());
+            for (int j = 0; j < operationsPerFoundry; j++)
+            {
+                foundry.AddOperation(new DelegateWorkflowOperation<object, int>($"IncrementOp{i}_{j}",
+                    (_, _, _) =>
+                    {
+                        Interlocked.Increment(ref counter);
+                        return Task.FromResult(0);
+                    }));
+            }
+
+            foundries.Add(foundry);
+        }
+
+        try
+        {
+            // Act
+            await Task.WhenAll(foundries.Select(f => Task.Run(async () =>
+            {
+                try
+                {
+                    await f.ForgeAsync();
+                }
+                catch (Exception ex)
+                {
+                    exceptions.Add(ex);
+                }
+            })));
+
+            // Assert
+            Assert.Empty(exceptions);
+            Assert.Equal(foundryCount * operationsPerFoundry, Interlocked.CompareExchange(ref counter, 0, 0));
+        }
+        finally
+        {
+            foreach (var foundry in foundries)
+            {
+                foundry.Dispose();
+            }
+        }
     }
 
     [Fact]
@@ -197,14 +260,24 @@ public class ConcurrencyShould
 
         await Task.WhenAll(tasks);
 
-        // Assert
-        Assert.Equal(foundryCount, foundries.Count);
-        Assert.All(foundries, foundry =>
+        try
         {
-            Assert.NotEqual(Guid.Empty, foundry.ExecutionId);
-        });
+            // Assert
+            Assert.Equal(foundryCount, foundries.Count);
+            Assert.All(foundries, foundry =>
+            {
+                Assert.NotEqual(Guid.Empty, foundry.ExecutionId);
+            });
 
-        _output.WriteLine($"Successfully created {foundries.Count} foundries in parallel");
+            _output.WriteLine($"Successfully created {foundries.Count} foundries in parallel");
+        }
+        finally
+        {
+            foreach (var foundry in foundries)
+            {
+                foundry.Dispose();
+            }
+        }
     }
 
     [Fact]
@@ -212,7 +285,7 @@ public class ConcurrencyShould
     {
         // Arrange
         var data = new ConcurrentDictionary<string, object?>();
-        var foundry = new WorkflowFoundry(Guid.NewGuid(), data);
+        using var foundry = new WorkflowFoundry(Guid.NewGuid(), data);
         const int threadCount = 20;
         const int operationsPerThread = 50;
 
@@ -255,7 +328,7 @@ public class ConcurrencyShould
     {
         // Arrange
         var data = new ConcurrentDictionary<string, object?>();
-        var foundry = new WorkflowFoundry(Guid.NewGuid(), data);
+        using var foundry = new WorkflowFoundry(Guid.NewGuid(), data);
         const int operationCount = 100;
         var executionOrder = new List<int>();
         var lockObject = new object();
@@ -341,27 +414,37 @@ public class ConcurrencyShould
 
         await Task.WhenAll(tasks);
 
-        // Assert
-        Assert.Empty(exceptions);
-        Assert.All(foundries, foundry =>
+        try
         {
-            var expectedCount = (operationsPerFoundry * 3) + 3 + 1; // result + timestamp + output per op, plus last-completed keys, plus current-operation-index
-            Assert.Equal(expectedCount, foundry.Properties.Count);
-        });
+            // Assert
+            Assert.Empty(exceptions);
+            Assert.All(foundries, foundry =>
+            {
+                var expectedCount = (operationsPerFoundry * 3) + 3 + 1; // result + timestamp + output per op, plus last-completed keys, plus current-operation-index
+                Assert.Equal(expectedCount, foundry.Properties.Count);
+            });
 
-        _output.WriteLine($"Stress test completed successfully with {foundryCount} foundries and {foundryCount * operationsPerFoundry} total operations");
+            _output.WriteLine($"Stress test completed successfully with {foundryCount} foundries and {foundryCount * operationsPerFoundry} total operations");
+        }
+        finally
+        {
+            foreach (var foundry in foundries)
+            {
+                foundry.Dispose();
+            }
+        }
     }
 
     [Fact]
-    public async Task ParallelExecutionComparison_SequentialVsParallel()
+    public async Task CompleteBothModes_GivenSequentialVsParallelExecution()
     {
         // Arrange
         const int operationCount = 50;
         const int delayMs = 10;
+        var parallelFoundries = new List<WorkflowFoundry>();
 
         // Sequential execution
-        var data1 = new ConcurrentDictionary<string, object?>();
-        var foundry1 = new WorkflowFoundry(Guid.NewGuid(), data1);
+        using var foundry1 = new WorkflowFoundry(Guid.NewGuid(), new ConcurrentDictionary<string, object?>());
 
         for (int i = 0; i < operationCount; i++)
         {
@@ -386,8 +469,11 @@ public class ConcurrencyShould
             var index = i;
             parallelTasks.Add(Task.Run(async () =>
             {
-                var data = new ConcurrentDictionary<string, object?>();
-                var foundry = new WorkflowFoundry(Guid.NewGuid(), data);
+                var foundry = new WorkflowFoundry(Guid.NewGuid(), new ConcurrentDictionary<string, object?>());
+                lock (parallelFoundries)
+                {
+                    parallelFoundries.Add(foundry);
+                }
 
                 var operation = new DelegateWorkflowOperation<object, string>($"ParOp{index}", async (input, foundryRef, cancellationToken) =>
                 {
@@ -403,13 +489,21 @@ public class ConcurrencyShould
         await Task.WhenAll(parallelTasks);
         var parallelDuration = DateTime.UtcNow - parallelStart;
 
-        // Assert
-        _output.WriteLine($"Sequential execution: {sequentialDuration.TotalMilliseconds:F2}ms");
-        _output.WriteLine($"Parallel execution: {parallelDuration.TotalMilliseconds:F2}ms");
-        _output.WriteLine($"Speedup ratio: {sequentialDuration.TotalMilliseconds / parallelDuration.TotalMilliseconds:F2}x");
-
-        // Parallel should be significantly faster (though exact timing depends on system)
-        Assert.True(parallelDuration < sequentialDuration,
-            $"Parallel execution ({parallelDuration.TotalMilliseconds}ms) should be faster than sequential ({sequentialDuration.TotalMilliseconds}ms)");
+        try
+        {
+            // Assert - completion only; wall-clock speedup is informational because timing
+            // assertions are flaky on loaded CI runners.
+            Assert.Equal(operationCount, parallelFoundries.Count);
+            _output.WriteLine($"Sequential execution: {sequentialDuration.TotalMilliseconds:F2}ms");
+            _output.WriteLine($"Parallel execution: {parallelDuration.TotalMilliseconds:F2}ms");
+            _output.WriteLine($"Speedup ratio: {sequentialDuration.TotalMilliseconds / parallelDuration.TotalMilliseconds:F2}x (informational only)");
+        }
+        finally
+        {
+            foreach (var foundry in parallelFoundries)
+            {
+                foundry.Dispose();
+            }
+        }
     }
 }

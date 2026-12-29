@@ -30,7 +30,7 @@ public class HealthCheckResultShould
     }
 
     [Fact]
-    public void CreateEmptyDictionary_GivenConstructorWithNullData()
+    public void KeepNullData_GivenConstructorWithNullData()
     {
         // Arrange & Act
         var result = new HealthCheckResult(HealthStatus.Healthy, "Test");
@@ -38,6 +38,7 @@ public class HealthCheckResultShould
         // Assert
         Assert.NotNull(result);
         Assert.Equal(HealthStatus.Healthy, result.Status);
+        Assert.Null(result.Data);
     }
 
     [Theory]

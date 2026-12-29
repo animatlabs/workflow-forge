@@ -1,6 +1,6 @@
 # WorkflowForge Basic Console samples
 
-Console menu for **WorkflowForge 2.2.0**. Run a single sample or queue them all.
+Console menu for **WorkflowForge 2.3.0**. Run a single sample or queue them all.
 
 ## Run
 
@@ -9,7 +9,7 @@ cd src/samples/WorkflowForge.Samples.BasicConsole
 dotnet run
 ```
 
-## Samples (37)
+## Samples (42)
 
 ### Basic (1–4)
 
@@ -61,6 +61,14 @@ dotnet run
 - **36. Audit detail levels:** what `Minimal` / `Standard` / `Verbose` / `Complete` each capture
 - **37. Persistence triggers:** when each `PersistOn*` option writes a checkpoint  
 
+### Instances (38–42)
+
+- **38. Instance signals:** pause on `WaitForSignalWorkflowOperation`, resume via `SignalAsync`  
+- **39. Instance restart:** durable resume from a SQLite file with a new provider and runner  
+- **40. Instance SQLite concurrency:** two parallel approve signals, one winner (package SQLite provider)  
+- **41. Instance event-key fan-out:** publish a keyed signal to every matching waiter  
+- **42. Instance signal delivery:** Direct and Channel ingress, including keyed publishes  
+
 ### Advanced (19–20)
 
 - **19. Full integration run:** every extension exercised together  
@@ -68,7 +76,7 @@ dotnet run
 
 ## Menu
 
-- **1–37:** single sample  
+- **1–42:** single sample  
 - **A:** run all samples in order  
 - **B:** basics only (1–4)  
 - **Q:** quit  
@@ -81,7 +89,7 @@ Most samples narrate on the console, print timings where it matters, and failure
 
 ## Path through the menu
 
-Start with **1–4**, add **5–12** for control flow and wiring, then **13–37** for extensions and hosting notes. **19–20** are the widest end-to-end passes.
+Start with **1–4**, add **5–12** for control flow and wiring, then **13–42** for extensions, instances, and hosting notes. **19–20** are the widest end-to-end passes.
 
 ## What is covered
 
@@ -89,7 +97,7 @@ Start with **1–4**, add **5–12** for control flow and wiring, then **13–37
 - **Control flow:** conditionals, `ForEach`, errors, compensation  
 - **Configuration:** `IOptions<T>`, profiles, middleware  
 - **Events:** workflow, operation, and compensation hooks  
-- **Extensions:** eleven extension packages plus Testing, each with a clear dependency boundary  
+- **Extensions:** all fourteen extension packages, each with a clear dependency boundary
 - **Resilience:** Polly retry, breaker, timeout samples  
 - **Observability:** logging, tracing, health, timing  
 - **Persistence:** checkpoint and resume  

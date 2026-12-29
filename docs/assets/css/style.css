@@ -5,7 +5,9 @@
   --wf-primary: #2563eb;
   --wf-primary-dark: #1d4ed8;
   --wf-primary-light: #3b82f6;
+  --wf-primary-bg: #eff6ff;
   --wf-accent: #0ea5e9;
+  --wf-font-mono: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
   --wf-success: #10b981;
   --wf-warning: #f59e0b;
   --wf-error: #ef4444;
@@ -37,6 +39,7 @@ html.dark-mode {
   --wf-primary: #3b82f6;
   --wf-primary-dark: #2563eb;
   --wf-primary-light: #60a5fa;
+  --wf-primary-bg: #172554;
   --wf-accent: #38bdf8;
   --wf-success: #34d399;
   --wf-warning: #fbbf24;
@@ -201,6 +204,29 @@ body {
   align-items: center;
   padding: 0.5rem !important;
   margin-left: 0.5rem;
+}
+
+/* Version badge (links to GitHub Releases) */
+.version-badge {
+  margin-left: 0.5rem;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-family: var(--wf-font-mono);
+  color: var(--wf-primary);
+  background: var(--wf-primary-bg);
+  border: 1px solid var(--wf-primary-light);
+  border-radius: var(--wf-radius);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.version-badge:hover {
+  background: var(--wf-primary-light);
+  color: #fff;
+  text-decoration: none;
 }
 
 .mobile-menu-btn {

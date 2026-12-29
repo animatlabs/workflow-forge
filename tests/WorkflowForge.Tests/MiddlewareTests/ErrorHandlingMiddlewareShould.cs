@@ -335,6 +335,29 @@ public class ErrorHandlingMiddlewareShould
         Assert.False(foundry.Properties.ContainsKey(FoundryPropertyKeys.ErrorMessage));
     }
 
+    [Fact]
+    public async Task PropagateWithoutStoringError_GivenSwallowModeAndOperationCanceledException()
+    {
+        // Swallow mode must not swallow cancellation: OperationCanceledException propagates
+        // even when RethrowExceptions is false, and no error properties are stored.
+        // Arrange
+        var logger = TestNullLogger.Instance;
+        var options = new ErrorHandlingMiddlewareOptions { RethrowExceptions = false };
+        var middleware = new ErrorHandlingMiddleware(logger, options);
+        var foundry = new FakeWorkflowFoundry();
+        var operation = CreateMockOperation("TestOp");
+
+        // Act & Assert
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            middleware.ExecuteAsync(
+                operation,
+                foundry,
+                null,
+                _ => throw new OperationCanceledException()));
+
+        Assert.False(foundry.Properties.ContainsKey(FoundryPropertyKeys.ErrorMessage));
+    }
+
     #endregion ExecuteAsync_Cancellation
 
     #region Helper Methods

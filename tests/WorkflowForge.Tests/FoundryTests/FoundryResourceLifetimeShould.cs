@@ -43,8 +43,14 @@ public class FoundryResourceLifetimeShould
         var service = new TickingService();
         foundry.Services.Set("ticker", service);
 
-        await Task.Delay(120);
-        Assert.True(service.Ticks > 0);
+        // Poll for initial timer tick to avoid threadpool scheduling starvation on busy CI runners
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+        while (service.Ticks == 0 && !cts.Token.IsCancellationRequested)
+        {
+            await Task.Delay(20, cts.Token);
+        }
+
+        Assert.True(service.Ticks > 0, "Timer service should have ticked at least once.");
 
         foundry.Reset();
         var ticksAtReset = service.Ticks;

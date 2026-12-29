@@ -15,6 +15,7 @@ Install the package, model a short pipeline, run it with a smith and foundry.
 
 ## Table of Contents
 
+- [What's New in 2.3.0](#whats-new-in-230)
 - [What's New in 2.2.0](#whats-new-in-220)
 - [What's New in 2.1.2](#whats-new-in-212)
 - [What's New in 2.1.1](#whats-new-in-211)
@@ -27,6 +28,24 @@ Install the package, model a short pipeline, run it with a smith and foundry.
 - [Troubleshooting](#troubleshooting)
 
 ---
+
+## What's New in 2.3.0
+
+**2.3.0** adds **`WorkflowForge.Extensions.Instances`** (wait steps, `WorkflowInstanceRunner`, signals),
+post-compensation persistence checkpointing, and **`WorkflowPausedException`** so pauses are control
+flow rather than failures. Recovery and health checks propagate caller **cancellation**; resumed runs
+may **repeat compensated steps** (use idempotency for external side effects).
+
+```csharp
+var registry = new WorkflowRegistry();
+registry.Register("ApproveShip", 1, () => /* IWorkflow */);
+var runner = new WorkflowInstanceRunner(myPersistenceProvider, registry);
+var id = await runner.StartAsync("ApproveShip", 1);
+await runner.SignalAsync(id, "approve", payload: "ok");
+```
+
+Libraries still ship **`netstandard2.0`**; test and sample projects multi-target **net48**, **net8.0**,
+and **net10.0**. Full notes: [CHANGELOG.md](https://github.com/animatlabs/workflow-forge/blob/main/CHANGELOG.md).
 
 ## What's New in 2.2.0
 
@@ -65,7 +84,7 @@ anything the foundry should tear down on `Services`. Full notes:
 
 ## What's New in 2.1.1
 
-**2.1.1** multi-targets **.NET 10**, **.NET 8**, and **.NET Framework 4.8**, removes `SupportsRestore` in favor of always calling `RestoreAsync` (base no-op when unused), adds inline `restoreAction` / `restoreFunc`, seals event/exception types, hardens threading and disposal, and adds `GetOperationOutput` / `FoundryPropertyKeys`. Full notes: [CHANGELOG.md](https://github.com/animatlabs/workflow-forge/blob/main/CHANGELOG.md).
+**2.1.1** adds **.NET 10** support for samples and tests, removes `SupportsRestore` in favor of always calling `RestoreAsync` (base no-op when unused), adds inline `restoreAction` / `restoreFunc`, seals event/exception types, hardens threading and disposal, and adds `GetOperationOutput` / `FoundryPropertyKeys`. Core and extension **packages remain `netstandard2.0`**. Full notes: [CHANGELOG.md](https://github.com/animatlabs/workflow-forge/blob/main/CHANGELOG.md).
 
 ---
 
@@ -459,7 +478,7 @@ var foundry = WorkflowForge.CreateFoundry("MyWorkflow", options: options);
 
 ### Samples
 
-Repo has 37 samples:
+Repo has 42 samples:
 
 ```bash
 # Clone the repository
@@ -574,7 +593,7 @@ foundry.UseValidation(
 - **[Operations Guide](../core/operations.md)** - Built-in and custom operations
 - **[Event System](../core/events.md)** - Lifecycle events and monitoring
 - **[Configuration](../core/configuration.md)** - Environment-specific settings
-- **[API reference](../reference/api-reference.md)** — [.NET API]({{ "/api/WorkflowForge.html" | relative_url }}) and guides
+- **[API Reference]({{ "/api/WorkflowForge.html" | relative_url }})** — guides and member documentation
 
 ## Troubleshooting
 
@@ -613,4 +632,4 @@ You added packages, three `WorkflowOperationBase` steps, a smith, a foundry, and
 - [Events System](../core/events.md) - Lifecycle hooks
 - [Extensions](../extensions/index.md) - Optional packages
 - [Configuration](../core/configuration.md) - Options and appsettings
-- [API reference](../reference/api-reference.md) · [.NET API]({{ "/api/WorkflowForge.html" | relative_url }})
+- [API Reference]({{ "/api/WorkflowForge.html" | relative_url }})

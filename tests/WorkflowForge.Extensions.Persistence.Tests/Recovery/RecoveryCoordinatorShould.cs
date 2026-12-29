@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using WorkflowForge.Abstractions;
 using WorkflowForge.Exceptions;
+using WorkflowForge.Extensions.Persistence;
 using WorkflowForge.Extensions.Persistence.Abstractions;
 using WorkflowForge.Extensions.Persistence.Recovery;
 using WorkflowForge.Extensions.Persistence.Recovery.Options;
@@ -19,6 +20,30 @@ public class RecoveryCoordinatorShould
     public void ThrowArgumentNullException_GivenNullProvider()
     {
         Assert.Throws<ArgumentNullException>(() => new RecoveryCoordinator(null!, TestNullLogger.Instance));
+    }
+
+    [Fact]
+    public void ThrowArgumentException_GivenMaxRetryAttemptsBelowMinimum()
+    {
+        var exception = Assert.Throws<ArgumentException>(() =>
+            new RecoveryCoordinator(
+                new InMemoryPersistenceProvider(),
+                TestNullLogger.Instance,
+                new RecoveryMiddlewareOptions { MaxRetryAttempts = 0 }));
+
+        Assert.Contains("MaxRetryAttempts", exception.Message);
+    }
+
+    [Fact]
+    public void ThrowArgumentException_GivenBaseDelayAboveMaximum()
+    {
+        var exception = Assert.Throws<ArgumentException>(() =>
+            new RecoveryCoordinator(
+                new InMemoryPersistenceProvider(),
+                TestNullLogger.Instance,
+                new RecoveryMiddlewareOptions { BaseDelay = TimeSpan.FromMinutes(11) }));
+
+        Assert.Contains("BaseDelay", exception.Message);
     }
 
     [Fact]
@@ -45,6 +70,41 @@ public class RecoveryCoordinatorShould
 
         Assert.False(foundryFactoryInvoked);
         Assert.False(workflowFactoryInvoked);
+    }
+
+    [Fact]
+    public async Task SkipResume_GivenInstanceOrchestrationMarker()
+    {
+        var provider = new InMemoryWorkflowPersistenceProvider();
+        var foundryKey = Guid.NewGuid();
+        var workflowKey = Guid.NewGuid();
+
+        await provider.SaveAsync(new WorkflowExecutionSnapshot
+        {
+            FoundryExecutionId = foundryKey,
+            WorkflowId = workflowKey,
+            WorkflowName = "Instance-Waiting",
+            NextOperationIndex = 1,
+            Properties = new Dictionary<string, object?>
+            {
+                [PersistenceOrchestrationMarkers.InstanceOrchestration] = true
+            }
+        });
+
+        var coordinator = new RecoveryCoordinator(provider, TestNullLogger.Instance);
+        var invoked = false;
+
+        await coordinator.ResumeAsync(
+            foundryFactory: () =>
+            {
+                invoked = true;
+                return WorkflowForge.CreateFoundry("Instance-Waiting");
+            },
+            workflowFactory: () => WorkflowForge.CreateWorkflow("Instance-Waiting").Build(),
+            foundryKey: foundryKey,
+            workflowKey: workflowKey);
+
+        Assert.False(invoked);
     }
 
     [Fact]
@@ -241,6 +301,130 @@ public class RecoveryCoordinatorShould
             catalog: catalog);
 
         Assert.Equal(1, resumed);
+    }
+
+    [Fact]
+    public async Task SkipBlockedSnapshot_GivenResumeAllAsync()
+    {
+        var provider = new InMemoryPersistenceProvider();
+        var healthySnapshot = CreateSnapshot("ResumeAll-HealthyOnly");
+        var blockedSnapshot = new WorkflowExecutionSnapshot
+        {
+            FoundryExecutionId = Guid.NewGuid(),
+            WorkflowId = Guid.NewGuid(),
+            WorkflowName = "ResumeAll-Blocked",
+            NextOperationIndex = 0,
+            Properties = new Dictionary<string, object?>
+            {
+                ["__wf_persistence_resume_blocked__"] = "Compensation failed; resume unsafe."
+            }
+        };
+
+        await provider.SaveAsync(healthySnapshot);
+        await provider.SaveAsync(blockedSnapshot);
+
+        var catalog = new InMemoryRecoveryCatalog(healthySnapshot, blockedSnapshot);
+        var coordinator = new RecoveryCoordinator(provider, TestNullLogger.Instance);
+        var completed = 0;
+
+        var resumed = await coordinator.ResumeAllAsync(
+            foundryFactory: () => WorkflowForge.CreateFoundry("ResumeAll-BlockedSkip"),
+            workflowFactory: () => WorkflowForge.CreateWorkflow("ResumeAll-BlockedSkip")
+                .AddOperation("Mark", (foundry, _) =>
+                {
+                    completed++;
+                    return Task.CompletedTask;
+                })
+                .Build(),
+            catalog: catalog);
+
+        Assert.Equal(1, resumed);
+        Assert.Equal(1, completed);
+    }
+
+    [Fact]
+    public async Task AllowFreshPersistenceRegistration_GivenResumedFoundryRestoresSnapshotProperties()
+    {
+        var provider = new InMemoryPersistenceProvider();
+        var foundryKey = Guid.NewGuid();
+        var workflowKey = Guid.NewGuid();
+
+        // A snapshot written by an older version could carry the registration marker; restoring it
+        // must not block the resumed foundry from registering persistence with a fresh provider.
+        await provider.SaveAsync(new WorkflowExecutionSnapshot
+        {
+            FoundryExecutionId = foundryKey,
+            WorkflowId = workflowKey,
+            WorkflowName = "ResumeAll-Marker",
+            NextOperationIndex = 0,
+            Properties = new Dictionary<string, object?>
+            {
+                ["__wf_persistence_middleware_registered__"] = true
+            }
+        });
+
+        var coordinator = new RecoveryCoordinator(provider, TestNullLogger.Instance);
+        IWorkflowFoundry? resumedFoundry = null;
+
+        await coordinator.ResumeAsync(
+            foundryFactory: () =>
+            {
+                resumedFoundry = WorkflowForge.CreateFoundry("ResumeAll-Marker");
+                return resumedFoundry;
+            },
+            workflowFactory: () => WorkflowForge.CreateWorkflow("ResumeAll-Marker")
+                .AddOperation("Mark", (foundry, _) =>
+                {
+                    foundry.SetProperty("resumed", true);
+                    return Task.CompletedTask;
+                })
+                .Build(),
+            foundryKey: foundryKey,
+            workflowKey: workflowKey);
+
+        Assert.NotNull(resumedFoundry);
+        var error = Record.Exception(() => resumedFoundry!.UsePersistence(new InMemoryPersistenceProvider()));
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public async Task CountOnlyActualResumes_GivenResumeAllAsyncWithSkippedSnapshots()
+    {
+        var provider = new InMemoryPersistenceProvider();
+        var resumable = CreateSnapshot("ResumeAll-Resumable");
+        var instanceOwned = new WorkflowExecutionSnapshot
+        {
+            FoundryExecutionId = Guid.NewGuid(),
+            WorkflowId = Guid.NewGuid(),
+            WorkflowName = "ResumeAll-InstanceOwned",
+            NextOperationIndex = 1,
+            Properties = new Dictionary<string, object?>
+            {
+                [PersistenceOrchestrationMarkers.InstanceOrchestration] = true
+            }
+        };
+        var missing = CreateSnapshot("ResumeAll-MissingFromProvider");
+
+        await provider.SaveAsync(resumable);
+        await provider.SaveAsync(instanceOwned);
+
+        var catalog = new InMemoryRecoveryCatalog(resumable, instanceOwned, missing);
+        var coordinator = new RecoveryCoordinator(provider, TestNullLogger.Instance);
+        var completed = 0;
+
+        var resumed = await coordinator.ResumeAllAsync(
+            foundryFactory: () => WorkflowForge.CreateFoundry("ResumeAll-Count"),
+            workflowFactory: () => WorkflowForge.CreateWorkflow("ResumeAll-Count")
+                .AddOperation("Mark", (foundry, _) =>
+                {
+                    completed++;
+                    return Task.CompletedTask;
+                })
+                .Build(),
+            catalog: catalog);
+
+        Assert.Equal(1, resumed);
+        Assert.Equal(1, completed);
     }
 
     private static WorkflowExecutionSnapshot CreateSnapshot(string workflowName, bool shouldFail = false)

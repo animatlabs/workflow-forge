@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using WorkflowForge.Extensions.Persistence.Abstractions;
 
@@ -28,7 +27,7 @@ internal sealed class FilePersistenceProvider : IWorkflowPersistenceProvider
             WorkflowId = snapshot.WorkflowId,
             WorkflowName = snapshot.WorkflowName,
             NextOperationIndex = snapshot.NextOperationIndex,
-            Properties = ConvertPropsToStringMap(snapshot.Properties)
+            Properties = ConvertPropsToPersisted(snapshot.Properties)
         };
         var json = JsonSerializer.Serialize(toStore, JsonOpts);
         File.WriteAllText(path, json);
@@ -51,7 +50,7 @@ internal sealed class FilePersistenceProvider : IWorkflowPersistenceProvider
             WorkflowId = model.WorkflowId,
             WorkflowName = model.WorkflowName ?? string.Empty,
             NextOperationIndex = model.NextOperationIndex,
-            Properties = ConvertPropsFromStringMap(model.Properties)
+            Properties = ConvertPropsFromPersisted(model.Properties)
         };
         return Task.FromResult<WorkflowExecutionSnapshot?>(snapshot);
     }
@@ -66,48 +65,73 @@ internal sealed class FilePersistenceProvider : IWorkflowPersistenceProvider
 
     private string GetPath(Guid foundryId, Guid workflowId) => Path.Combine(_root, $"{foundryId:N}_{workflowId:N}.json");
 
-    private static Dictionary<string, string?> ConvertPropsToStringMap(Dictionary<string, object?> props)
+    /// <summary>
+    /// Serializes each property as JSON together with its concrete type, so values round-trip
+    /// as the same .NET type they had before the checkpoint (List&lt;string&gt; stays a list,
+    /// DateTimeOffset keeps its offset, int stays an int). Values System.Text.Json cannot
+    /// represent fall back lossy to their ToString() form; see <see cref="PersistedProperty"/>.
+    /// </summary>
+    private static Dictionary<string, PersistedProperty> ConvertPropsToPersisted(Dictionary<string, object?> props)
     {
-        var map = new Dictionary<string, string?>();
+        var map = new Dictionary<string, PersistedProperty>();
         foreach (var kv in props)
         {
-            map[kv.Key] = kv.Value?.ToString();
+            if (kv.Value is null)
+            {
+                map[kv.Key] = new PersistedProperty();
+                continue;
+            }
+
+            var type = kv.Value.GetType();
+            try
+            {
+                map[kv.Key] = new PersistedProperty
+                {
+                    TypeName = type.AssemblyQualifiedName,
+                    Json = JsonSerializer.Serialize(kv.Value, type, JsonOpts)
+                };
+            }
+            catch (NotSupportedException)
+            {
+                // Lossy fallback: the value cannot be JSON-serialized (delegate, live handle, ...).
+                map[kv.Key] = new PersistedProperty { Json = kv.Value.ToString() };
+            }
         }
         return map;
     }
 
-    private static Dictionary<string, object?> ConvertPropsFromStringMap(Dictionary<string, string?>? map)
+    private static Dictionary<string, object?> ConvertPropsFromPersisted(Dictionary<string, PersistedProperty>? map)
     {
         var dict = new Dictionary<string, object?>();
         if (map == null)
             return dict;
         foreach (var kv in map)
         {
-            if (kv.Value is null)
+            var entry = kv.Value;
+            if (entry is null)
+                continue;
+
+            if (entry.TypeName is null)
             {
-                dict[kv.Key] = null;
+                // Written without type information (lossy fallback or explicit null).
+                dict[kv.Key] = entry.Json;
                 continue;
             }
-            // Try basic types, else keep string
-            if (int.TryParse(kv.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var i))
+
+            var type = Type.GetType(entry.TypeName, throwOnError: false);
+            if (type == null || entry.Json is null)
             {
-                dict[kv.Key] = i;
+                dict[kv.Key] = entry.Json;
+                continue;
             }
-            else if (double.TryParse(kv.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var d))
+
+            try
             {
-                dict[kv.Key] = d;
+                dict[kv.Key] = JsonSerializer.Deserialize(entry.Json, type, JsonOpts);
             }
-            else if (bool.TryParse(kv.Value, out var b))
+            catch (JsonException)
             {
-                dict[kv.Key] = b;
-            }
-            else if (DateTime.TryParse(kv.Value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var dt))
-            {
-                dict[kv.Key] = dt;
-            }
-            else
-            {
-                dict[kv.Key] = kv.Value;
+                dict[kv.Key] = entry.Json;
             }
         }
         return dict;
@@ -119,6 +143,17 @@ internal sealed class FilePersistenceProvider : IWorkflowPersistenceProvider
         public Guid WorkflowId { get; set; }
         public string? WorkflowName { get; set; }
         public int NextOperationIndex { get; set; }
-        public Dictionary<string, string?>? Properties { get; set; }
+        public Dictionary<string, PersistedProperty>? Properties { get; set; }
+    }
+
+    /// <summary>
+    /// One persisted foundry property. <see cref="TypeName"/> is the value's assembly-qualified
+    /// type and <see cref="Json"/> its JSON form; when <see cref="TypeName"/> is null the entry
+    /// was stored lossily as a plain string (or the value was explicitly null).
+    /// </summary>
+    private sealed class PersistedProperty
+    {
+        public string? TypeName { get; set; }
+        public string? Json { get; set; }
     }
 }

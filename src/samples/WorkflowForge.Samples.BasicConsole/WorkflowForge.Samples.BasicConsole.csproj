@@ -33,16 +33,20 @@
     <ProjectReference Include="..\..\extensions\WorkflowForge.Extensions.Validation\WorkflowForge.Extensions.Validation.csproj" />
     <ProjectReference Include="..\..\extensions\WorkflowForge.Extensions.Audit\WorkflowForge.Extensions.Audit.csproj" />
     <ProjectReference Include="..\..\extensions\WorkflowForge.Extensions.DependencyInjection\WorkflowForge.Extensions.DependencyInjection.csproj" />
+    <ProjectReference Include="..\..\extensions\WorkflowForge.Extensions.Instances\WorkflowForge.Extensions.Instances.csproj" />
+    <ProjectReference Include="..\..\extensions\WorkflowForge.Extensions.Persistence.Relational\WorkflowForge.Extensions.Persistence.Relational.csproj" />
+    <ProjectReference Include="..\..\extensions\WorkflowForge.Extensions.Persistence.Sqlite\WorkflowForge.Extensions.Persistence.Sqlite.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Serilog" />
-    <PackageReference Include="Microsoft.Extensions.Logging" VersionOverride="10.0.10" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Console" VersionOverride="10.0.10" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" VersionOverride="10.0.10" />
-    <PackageReference Include="Microsoft.Extensions.Configuration" VersionOverride="10.0.10" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Json" VersionOverride="10.0.10" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" VersionOverride="10.0.10" />
+    <PackageReference Include="Microsoft.Extensions.Logging" VersionOverride="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Console" VersionOverride="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" VersionOverride="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Configuration" VersionOverride="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" VersionOverride="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" VersionOverride="10.0.16" />
+    <PackageReference Include="System.Text.Json" VersionOverride="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
@@ -50,6 +54,13 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>
+
+  <!-- net48 has no RID probing: without this, SQLitePCLRaw's net461 targets copy both the win-x86
+       and win-x64 e_sqlite3.dll flat to the output and the x86 one wins, which an x64 host cannot
+       load. Pinning the RID makes NuGet select the matching native asset. -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net48'">
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+  </PropertyGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" PrivateAssets="All" />

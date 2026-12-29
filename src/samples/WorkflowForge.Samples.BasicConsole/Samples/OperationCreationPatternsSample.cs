@@ -120,7 +120,7 @@ public class OperationCreationPatternsSample : ISample
 
         using var smith2 = WorkflowForge.CreateSmith();
         await smith2.ForgeAsync(workflow2, foundry2);
-        Console.WriteLine($"Generic factory pattern completed - Final result: {foundry2.GetPropertyOrDefault<object>("result")}\n");
+        Console.WriteLine($"Generic factory pattern completed - Final result: {foundry2.Properties["Operation.2:ScaleCalculator.Output"]}\n");
 
         // PATTERN 3: DelegateWorkflowOperation Patterns
 

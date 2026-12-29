@@ -3,31 +3,44 @@
     <!-- Single source of truth for the version of every packable project (core + all extensions).
          All packages release under this one number. PackageVersion is derived from Version by
          MSBuild unless a project/CLI overrides it. Bump here when releasing. -->
-    <Version>2.2.0</Version>
+    <Version>2.3.0</Version>
     <!-- Shared package metadata for every packable project (single source of truth). Per-project
          values (e.g. Product, Description, PackageId) stay in each .csproj. -->
     <Copyright>Copyright © 2025-2026 AnimatLabs</Copyright>
-    <PackageReleaseNotes><![CDATA[WorkflowForge 2.2.0 (2026-09-15)
-
-BREAKING
-- IWorkflowExecutionContext.Services (IFoundryServices) is a new interface member. Custom IWorkflowFoundry / IWorkflowExecutionContext implementations must expose it; return new FoundryServices().
-- IWorkflowForgeLogger.IsEnabled(WorkflowForgeLogLevel) is a new interface member. Derive from the new WorkflowForgeLoggerBase to inherit an implementation.
-- IFoundryServices.DisposeAll() is a new interface member.
-- The foundry now disposes only what it owns. Reset()/Dispose() no longer dispose caller-supplied operations or middleware; register foundry-owned disposables on Services.
-- Removed the WorkflowForgeLoggers static facade, and the public PropertyNameConstants / WorkflowLogMessageConstants (now internal).
+    <PackageReleaseNotes><![CDATA[WorkflowForge 2.3.0
 
 Added
-- WorkflowForgeLoggerBase: optional base class supplying a MinimumLevel-driven IsEnabled.
-- Foundry-scoped Services bag with dispose-on-lease-end semantics.
+- WorkflowForge.Extensions.Instances (signals, WorkflowInstanceRunner, persistence-backed orchestration).
+- WorkflowForge.Extensions.Persistence.Relational (DbConnection provider base: migrations, typed JSON snapshots, conditional saves, waiting-instance queries).
+- WorkflowForge.Extensions.Persistence.Sqlite (durable SQLite provider on Microsoft.Data.Sqlite).
+- Post-compensation persistence checkpointing; EnableCompensationCheckpointing and BindPersistenceSnapshotKeys.
+- WorkflowPersistenceResumeBlockedException when compensation fails and resume is unsafe.
+- InMemoryWorkflowPersistenceProvider and recovery skip for instance-orchestration snapshots.
+- Built-in CircuitBreakerPolicy and restored CircuitBreakerSettings for the Resilience extension.
+- ObservabilitySettings with per-extension Enable*FromSettings wiring across Performance, HealthChecks and OpenTelemetry; the type forwards from the Performance package and keeps its IValidatableObject contract.
 
 Fixed
-- Retried operations no longer bypass inner middleware (timeout, logging, validation, persistence were all skipped on retry).
-- LoggingMiddleware is no longer inert under default options; UseLogging() emits again and failures are always logged.
-- WorkflowTimeoutMiddleware now actually cancels the workflow instead of waiting for it to finish.
-- All extension packages ship a single netstandard2.0 asset again, so ILRepack-merged libraries and their declared dependencies can no longer disagree.
+- Recovery and ForgeWithRecoveryAsync propagate caller cancellation.
+- Recovery rethrows with original stack trace (ExceptionDispatchInfo).
+- A workflow pause is no longer treated as a failure: retries and recovery do not repeat it, circuit breakers do not count it, and OpenTelemetry spans are not marked as errors.
+- Health checks propagate cancellation.
+- Audit write failures log full exceptions.
+- Timeout middleware cancels delay tasks; negative timeout overrides rejected before work runs.
+- Compensation events report the operation that failed this run and the triggering exception.
+- ForEach restore aggregates every child restore failure.
+- FakeWorkflowFoundry matches production output, error/timeout and disposal semantics.
+- Audit entries survive throwing payloads, exclude audit latency from durations, and flush after each write.
+- ConsoleLogger handles mixed positional/named and escaped-brace templates.
+- First-operation checkpoints restore state, in-memory snapshots clone collections, and the relational JSON fallback handles JsonException.
+- ResumeAsync rejects an already-running instance; interrupted-at-load and channel drain semantics are fixed.
+- Polly validation matches Polly; restore bypasses the resilience pipeline so compensation is not retried.
 
-Migration: https://github.com/animatlabs/workflow-forge/blob/main/docs/core/foundry-lifetime.md
-Full changelog: https://github.com/animatlabs/workflow-forge/blob/main/CHANGELOG.md#220---2026-09-15]]></PackageReleaseNotes>
+Changed (intentional)
+- Cancelled recovery and health checks throw OperationCanceledException.
+- Resume may repeat compensated steps; use idempotency for external side effects.
+
+Full changelog: https://github.com/animatlabs/workflow-forge/blob/main/CHANGELOG.md
+At-least-once: https://github.com/animatlabs/workflow-forge/blob/main/docs/core/at-least-once-execution.md]]></PackageReleaseNotes>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageTransitivePinningEnabled>false</CentralPackageTransitivePinningEnabled>
     <LangVersion>latest</LangVersion>

@@ -176,21 +176,21 @@ var foundry = WorkflowForge.CreateFoundry("MyWorkflow", options: options);
 
 ## Performance
 
-12 scenarios (10 iterations per job each) vs Workflow Core and Elsa: **2–583×** execution, **1–533×** allocation, up to **584×** (.NET 10.0 state machine vs Elsa), **~15.9×** at 16 concurrent workflows.
+12 scenarios (10 iterations per job each) vs Workflow Core and Elsa: **2–583×** execution, **1–533×** allocation, up to **584×** (.NET 10.0 state transitions vs Elsa), **~15.9×** at 16 concurrent workflows.
 
 | Scenario | WorkflowForge | Workflow Core | Elsa | Advantage |
 |----------|---------------|---------------|------|-----------|
 | Sequential (10 ops) | 127μs | 5661μs | 18257μs | 45-144x |
-| State machine (25) | 59.7μs | 13798μs | 33184μs | 231–555× |
+| State Transitions (25) | 59.7μs | 13798μs | 33184μs | 231–556× |
 | Concurrent (8 workers) | 284μs | 39289μs | 110279μs | 138-388x |
 
-*Benchmark data from .NET 8.0; up to 584× on .NET 10.0 (state machine vs Elsa).* [All scenarios](https://animatlabs.com/workflow-forge/performance/performance/).
+*Benchmark data from .NET 8.0; up to 584× on .NET 10.0 (state transitions vs Elsa).* [All scenarios](https://animatlabs.com/workflow-forge/performance/performance/).
 
 ## Documentation
 
-- [Getting started](https://animatlabs.com/workflow-forge/getting-started/getting-started/) · [Samples (37)](https://github.com/animatlabs/workflow-forge/blob/main/src/samples/WorkflowForge.Samples.BasicConsole/README.md)
+- [Getting started](https://animatlabs.com/workflow-forge/getting-started/getting-started/) · [Samples (42)](https://github.com/animatlabs/workflow-forge/blob/main/src/samples/WorkflowForge.Samples.BasicConsole/README.md)
 - [Architecture](https://animatlabs.com/workflow-forge/architecture/overview/) · [Operations](https://animatlabs.com/workflow-forge/core/operations/) · [Events](https://animatlabs.com/workflow-forge/core/events/) · [Configuration](https://animatlabs.com/workflow-forge/core/configuration/)
-- [Extensions](https://animatlabs.com/workflow-forge/extensions/) · [API hub](https://animatlabs.com/workflow-forge/reference/api-reference/) · [WorkflowForge.Testing](https://github.com/animatlabs/workflow-forge/blob/main/src/core/WorkflowForge.Testing/README.md) (`FakeWorkflowFoundry`)
+- [Extensions](https://animatlabs.com/workflow-forge/extensions/) · [API hub](https://animatlabs.com/workflow-forge/api/) · [WorkflowForge.Testing](https://github.com/animatlabs/workflow-forge/blob/main/src/core/WorkflowForge.Testing/README.md) (`FakeWorkflowFoundry`)
 
 ## Extensions
 
@@ -202,6 +202,7 @@ var foundry = WorkflowForge.CreateFoundry("MyWorkflow", options: options);
 - **WorkflowForge.Extensions.Audit:** audit logging
 - **WorkflowForge.Extensions.Persistence:** workflow state persistence
 - **WorkflowForge.Extensions.Persistence.Recovery:** recovery coordinator
+- **WorkflowForge.Extensions.Instances:** pause / external signals (`SignalAsync`, persistence-backed snapshots)
 - **WorkflowForge.Extensions.Observability.Performance:** performance hooks
 - **WorkflowForge.Extensions.Observability.HealthChecks:** health checks
 - **WorkflowForge.Extensions.Observability.OpenTelemetry:** tracing

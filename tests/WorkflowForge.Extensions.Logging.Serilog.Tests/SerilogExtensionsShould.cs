@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using Microsoft.Extensions.Logging;
 using WorkflowForge.Abstractions;
 
 namespace WorkflowForge.Extensions.Logging.Serilog.Tests
 {
+    [Collection(ConsoleOutputCollection.Name)]
     public class SerilogExtensionsShould
     {
         [Fact]
@@ -55,17 +58,30 @@ namespace WorkflowForge.Extensions.Logging.Serilog.Tests
         [Fact]
         public void FilterLowerLevels_GivenCreateLoggerWithWarningLevel()
         {
-            var options = new SerilogLoggerOptions { MinimumLevel = "Warning", EnableConsoleSink = false };
-
-            var logger = SerilogLoggerFactory.CreateLogger(options);
-
-            Assert.NotNull(logger);
-            var ex = Record.Exception(() =>
+            var originalOut = Console.Out;
+            using var captured = new StringWriter(CultureInfo.InvariantCulture);
+            Console.SetOut(captured);
+            try
             {
-                logger.LogInformation("Should be filtered");
-                logger.LogWarning("Should pass");
-            });
-            Assert.Null(ex);
+                var logger = SerilogLoggerFactory.CreateLogger(new SerilogLoggerOptions
+                {
+                    MinimumLevel = "Warning",
+                    EnableConsoleSink = true,
+                    ConsoleOutputTemplate = "{Message:lj}{NewLine}"
+                });
+
+                logger.LogInformation("suppressed-entry");
+                logger.LogWarning("emitted-entry");
+                (logger as IDisposable)?.Dispose();
+            }
+            finally
+            {
+                Console.SetOut(originalOut);
+            }
+
+            var output = captured.ToString();
+            Assert.DoesNotContain("suppressed-entry", output, StringComparison.Ordinal);
+            Assert.Contains("emitted-entry", output, StringComparison.Ordinal);
         }
 
         [Fact]

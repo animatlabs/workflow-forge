@@ -55,9 +55,6 @@ namespace WorkflowForge.Extensions.Resilience.Strategies
         /// <inheritdoc />
         public override TimeSpan GetRetryDelay(int attemptNumber, Exception? exception)
         {
-            if (attemptNumber <= 1)
-                return TimeSpan.Zero;
-
             // Generate random delay between min and max intervals
             var minMs = _minInterval.TotalMilliseconds;
             var maxMs = _maxInterval.TotalMilliseconds;

@@ -3,10 +3,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using WorkflowForge.Abstractions;
 using WorkflowForge.Constants;
+using WorkflowForge.Middleware;
 using WorkflowForge.Options.Middleware;
 using WorkflowForge.Testing;
-
-using TimingMiddlewareCore = WorkflowForge.Middleware.TimingMiddleware;
 
 namespace WorkflowForge.Tests.MiddlewareTests;
 
@@ -25,7 +24,7 @@ public class TimingMiddlewareShould
 
         // Act & Assert
         Assert.Throws<ArgumentNullException>(() =>
-            new TimingMiddlewareCore(nullOptions!));
+            new TimingMiddleware(nullOptions!));
     }
 
     [Fact]
@@ -35,7 +34,7 @@ public class TimingMiddlewareShould
         var options = new TimingMiddlewareOptions();
 
         // Act
-        var middleware = new TimingMiddlewareCore(options);
+        var middleware = new TimingMiddleware(options);
 
         // Assert
         Assert.NotNull(middleware);
@@ -44,8 +43,7 @@ public class TimingMiddlewareShould
     [Fact]
     public void Initialize_GivenDefaultCtor_BackwardCompatibility()
     {
-        // Act - use full namespace to avoid conflict with test TimingMiddleware in MiddlewareShould
-        var middleware = new TimingMiddlewareCore();
+        var middleware = new TimingMiddleware();
 
         // Assert
         Assert.NotNull(middleware);
@@ -60,7 +58,7 @@ public class TimingMiddlewareShould
     {
         // Arrange
         var options = new TimingMiddlewareOptions();
-        var middleware = new TimingMiddlewareCore(options);
+        var middleware = new TimingMiddleware(options);
         var foundry = new FakeWorkflowFoundry();
         var operation = CreateMockOperation("TestOp");
         var expectedResult = "result";
@@ -81,7 +79,7 @@ public class TimingMiddlewareShould
     {
         // Arrange
         var options = new TimingMiddlewareOptions { IncludeDetailedTimings = false };
-        var middleware = new TimingMiddlewareCore(options);
+        var middleware = new TimingMiddleware(options);
         var foundry = new FakeWorkflowFoundry();
         var operation = CreateMockOperation("TestOp");
 
@@ -109,7 +107,7 @@ public class TimingMiddlewareShould
     {
         // Arrange
         var options = new TimingMiddlewareOptions { IncludeDetailedTimings = true };
-        var middleware = new TimingMiddlewareCore(options);
+        var middleware = new TimingMiddleware(options);
         var foundry = new FakeWorkflowFoundry();
         var operation = CreateMockOperation("TestOp");
 
@@ -136,7 +134,7 @@ public class TimingMiddlewareShould
     {
         // Arrange
         var options = new TimingMiddlewareOptions { IncludeDetailedTimings = false };
-        var middleware = new TimingMiddlewareCore(options);
+        var middleware = new TimingMiddleware(options);
         var foundry = new FakeWorkflowFoundry();
         var operation = CreateMockOperation("TestOp");
 
@@ -163,7 +161,7 @@ public class TimingMiddlewareShould
     {
         // Arrange
         var options = new TimingMiddlewareOptions();
-        var middleware = new TimingMiddlewareCore(options);
+        var middleware = new TimingMiddleware(options);
         var foundry = new FakeWorkflowFoundry();
         var operation = CreateMockOperation("TestOp");
         var expectedEx = new InvalidOperationException("Test failure");
@@ -184,7 +182,7 @@ public class TimingMiddlewareShould
     {
         // Arrange
         var options = new TimingMiddlewareOptions { IncludeDetailedTimings = false };
-        var middleware = new TimingMiddlewareCore(options);
+        var middleware = new TimingMiddleware(options);
         var foundry = new FakeWorkflowFoundry();
         var operation = CreateMockOperation("TestOp");
 
@@ -205,7 +203,7 @@ public class TimingMiddlewareShould
     {
         // Arrange
         var options = new TimingMiddlewareOptions { IncludeDetailedTimings = true };
-        var middleware = new TimingMiddlewareCore(options);
+        var middleware = new TimingMiddleware(options);
         var foundry = new FakeWorkflowFoundry();
         var operation = CreateMockOperation("TestOp");
 
@@ -233,7 +231,7 @@ public class TimingMiddlewareShould
     {
         // Arrange
         var options = new TimingMiddlewareOptions();
-        var middleware = new TimingMiddlewareCore(options);
+        var middleware = new TimingMiddleware(options);
         var foundry = new FakeWorkflowFoundry();
         var operation = CreateMockOperation("TestOp");
         using var cts = new CancellationTokenSource();

@@ -65,6 +65,7 @@ foundry.UsePollyComprehensive(
           "IsEnabled": true,
           "MaxRetryAttempts": 3,
           "BaseDelay": "00:00:01",
+          "MaxDelay": "00:00:30",
           "BackoffType": "Exponential",
           "UseJitter": true
         },
@@ -145,6 +146,10 @@ var options = new PollyMiddlewareOptions
 
 foundry.UsePollyFromSettings(options);
 ```
+
+## ILRepack merged dependencies
+
+This package ships a single assembly with **Polly 8.9.1** and **Polly.Core 8.9.1** merged in. `dotnet list package` on the NuGet artifact does not list them separately; scan the published DLL or this readme when assessing supply-chain risk.
 
 ## Links
 

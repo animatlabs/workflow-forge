@@ -74,6 +74,14 @@ def _docker_workspace_path(path: Path) -> str:
     return posix
 
 
+def shlex_quote(value: str) -> str:
+    if not value:
+        return "''"
+    if all(c.isalnum() or c in "/_-.:" for c in value):
+        return value
+    return "'" + value.replace("'", "'\"'\"'") + "'"
+
+
 def build_jekyll_site(root: Path, baseurl: str, serve: bool, use_docker: bool) -> None:
     docs_dir = root / "docs"
     jekyll_env = "development" if serve else "production"
@@ -81,7 +89,8 @@ def build_jekyll_site(root: Path, baseurl: str, serve: bool, use_docker: bool) -
     if use_docker or shutil.which("bundle") is None:
         _require_tool("docker")
         mount = _docker_workspace_path(docs_dir)
-        image = "ghcr.io/actions/jekyll-build-pages:latest"
+        # Pinned to a published version tag; `latest` floats and can change builds under us.
+        image = "ghcr.io/actions/jekyll-build-pages:v1.0.13"
         if serve:
             cmd = (
                 f"bundle install && bundle exec jekyll serve --host 0.0.0.0 "
@@ -117,7 +126,17 @@ def build_jekyll_site(root: Path, baseurl: str, serve: bool, use_docker: bool) -
 
     if serve:
         _run(
-            ["bundle", "exec", "jekyll", "serve", "--host", "0.0.0.0", "--baseurl", baseurl, "--livereload"],
+            [
+                "bundle",
+                "exec",
+                "jekyll",
+                "serve",
+                "--host",
+                "0.0.0.0",
+                "--baseurl",
+                baseurl,
+                "--livereload",
+            ],
             cwd=docs_dir,
             env={"JEKYLL_ENV": jekyll_env},
         )
@@ -127,14 +146,6 @@ def build_jekyll_site(root: Path, baseurl: str, serve: bool, use_docker: bool) -
         cwd=docs_dir,
         env={"JEKYLL_ENV": jekyll_env},
     )
-
-
-def shlex_quote(value: str) -> str:
-    if not value:
-        return "''"
-    if all(c.isalnum() or c in "/_-.:" for c in value):
-        return value
-    return "'" + value.replace("'", "'\"'\"'") + "'"
 
 
 def main() -> int:
@@ -176,6 +187,13 @@ def main() -> int:
     )
     args = parser.parse_args()
 
+    if not args.baseurl.rstrip("/").startswith("/") or ":" in args.baseurl or ".." in args.baseurl:
+        parser.error(
+            f"--baseurl must be a site path like /workflow-forge (got {args.baseurl!r}). "
+            "Git Bash rewrites leading-slash arguments to Windows paths; prefix the "
+            "command with MSYS_NO_PATHCONV=1."
+        )
+
     root = _repo_root()
 
     if not args.jekyll_only:
@@ -186,8 +204,8 @@ def main() -> int:
 
     build_jekyll_site(root, args.baseurl, args.serve, args.docker_jekyll)
     if not args.serve:
-        _run_py(root, "append_api_sitemap.py")
         site = root / "docs" / "_site"
+        _run_py(root, "append_api_sitemap.py", "--site-dir", str(site), "--base-path", args.baseurl)
         print(f"Site output: {site}", flush=True)
     return 0
 

@@ -17,6 +17,9 @@ namespace WorkflowForge.Constants
         /// <summary>Message for workflow execution failures</summary>
         public const string WorkflowExecutionFailed = "Workflow execution failed";
 
+        /// <summary>Message when execution pauses for an external signal (not a failure).</summary>
+        public const string WorkflowExecutionPaused = "Workflow execution paused waiting for a signal";
+
         /// <summary>Message for workflow execution cancellation</summary>
         public const string WorkflowExecutionCancelled = "Workflow execution cancelled";
 

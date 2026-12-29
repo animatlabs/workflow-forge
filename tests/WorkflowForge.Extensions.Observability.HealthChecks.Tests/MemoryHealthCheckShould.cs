@@ -27,10 +27,9 @@ public class MemoryHealthCheckShould
         // Act
         var result = await healthCheck.CheckHealthAsync(CancellationToken.None);
 
-        // Assert
-        Assert.True(
-            result.Status == HealthStatus.Healthy || result.Status == HealthStatus.Degraded,
-            $"Memory check returned unexpected status: {result.Status}");
+        // Assert — status is not pinned: the fixed working-set thresholds make any
+        // single status environment-dependent (a loaded CI agent can exceed 1GB and
+        // report Unhealthy). The payload and description are deterministic.
         Assert.NotNull(result.Description);
         Assert.Contains("MB", result.Description);
         Assert.True(result.Data != null && result.Data.ContainsKey("WorkingSetMB"));

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using WorkflowForge.Abstractions;
+using WorkflowForge.Exceptions;
 
 namespace WorkflowForge.Extensions.Observability.OpenTelemetry
 {
@@ -48,6 +49,11 @@ namespace WorkflowForge.Extensions.Observability.OpenTelemetry
             {
                 await next().ConfigureAwait(false);
                 activity?.SetStatus(ActivityStatusCode.Ok);
+            }
+            catch (WorkflowPausedException)
+            {
+                activity?.SetTag("workflowforge.paused", true);
+                throw;
             }
             catch (Exception ex)
             {

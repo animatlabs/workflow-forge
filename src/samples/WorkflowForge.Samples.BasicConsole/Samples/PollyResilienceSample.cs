@@ -20,13 +20,12 @@ public class PollyResilienceSample : ISample
         Console.WriteLine("Demonstrating Polly resilience patterns...");
         UnreliableServiceOperation.ResetAttemptCount();
 
-        // Scenario 1: Development resilience (lenient)
         await RunDevelopmentResilienceScenario();
+        UnreliableServiceOperation.ResetAttemptCount();
 
-        // Scenario 2: Production resilience (strict)
         await RunProductionResilienceScenario();
+        UnreliableServiceOperation.ResetAttemptCount();
 
-        // Scenario 3: Enterprise resilience (comprehensive)
         await RunEnterpriseResilienceScenario();
     }
 
@@ -55,6 +54,7 @@ public class PollyResilienceSample : ISample
         catch (Exception ex)
         {
             Console.WriteLine($"[ERROR] Development workflow failed: {ex.Message}");
+            throw;
         }
     }
 
@@ -87,6 +87,7 @@ public class PollyResilienceSample : ISample
         catch (Exception ex)
         {
             Console.WriteLine($"[ERROR] Production workflow failed: {ex.Message}");
+            throw;
         }
     }
 
@@ -121,6 +122,7 @@ public class PollyResilienceSample : ISample
         catch (Exception ex)
         {
             Console.WriteLine($"[ERROR] Enterprise workflow failed: {ex.Message}");
+            throw;
         }
     }
 }

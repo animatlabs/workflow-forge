@@ -8,6 +8,8 @@ namespace WorkflowForge.Benchmarks.Comparative.Implementations.WorkflowForge;
 public class Scenario11_ParallelExecution_WorkflowForge : IWorkflowScenario
 {
     private readonly ScenarioParameters _parameters;
+    private IWorkflowFoundry _foundry = null!;
+    private ConcurrentBag<int> _results = new();
 
     public string Name => "Parallel Execution";
     public string Description => $"Execute {_parameters.OperationCount} parallel branches";
@@ -17,12 +19,10 @@ public class Scenario11_ParallelExecution_WorkflowForge : IWorkflowScenario
         _parameters = parameters;
     }
 
-    public Task SetupAsync() => Task.CompletedTask;
-
-    public async Task<ScenarioResult> ExecuteAsync()
+    public Task SetupAsync()
     {
-        var results = new ConcurrentBag<int>();
-        using var foundry = global::WorkflowForge.WorkflowForge.CreateFoundry("ParallelExecution");
+        // Definition registration belongs in setup; the timed region covers execution only.
+        _foundry = global::WorkflowForge.WorkflowForge.CreateFoundry("ParallelExecution");
 
         var operations = new List<IWorkflowOperation>();
         for (int i = 0; i < _parameters.OperationCount; i++)
@@ -30,7 +30,7 @@ public class Scenario11_ParallelExecution_WorkflowForge : IWorkflowScenario
             var branchIndex = i;
             operations.Add(new ActionWorkflowOperation($"Branch_{branchIndex}", (input, foundry, token) =>
             {
-                results.Add(branchIndex);
+                _results.Add(branchIndex);
                 return Task.CompletedTask;
             }));
         }
@@ -40,17 +40,29 @@ public class Scenario11_ParallelExecution_WorkflowForge : IWorkflowScenario
             maxConcurrency: _parameters.ConcurrencyLevel,
             name: "ParallelBranches");
 
-        foundry.AddOperation(parallelOperation);
-        await foundry.ForgeAsync();
+        _foundry.AddOperation(parallelOperation);
+        return Task.CompletedTask;
+    }
+
+    public async Task<ScenarioResult> ExecuteAsync()
+    {
+        // Fresh result bag per run; the registered branches read the field at execution time.
+        _results = new ConcurrentBag<int>();
+
+        await _foundry.ForgeAsync();
 
         return new ScenarioResult
         {
-            Success = results.Count == _parameters.OperationCount,
-            OperationsExecuted = results.Count,
-            OutputData = $"Completed {results.Count} parallel branches",
+            Success = _results.Count == _parameters.OperationCount,
+            OperationsExecuted = _results.Count,
+            OutputData = $"Completed {_results.Count} parallel branches",
             Metadata = { ["FrameworkName"] = "WorkflowForge" }
         };
     }
 
-    public Task CleanupAsync() => Task.CompletedTask;
+    public Task CleanupAsync()
+    {
+        _foundry?.Dispose();
+        return Task.CompletedTask;
+    }
 }

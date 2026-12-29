@@ -150,4 +150,47 @@ public class HealthCheckServiceLifetimeShould
             return Task.FromResult(HealthCheckResult.Healthy("ok"));
         }
     }
+
+    [Fact]
+    public async Task WaitForInFlightCheck_WhenDisposed()
+    {
+        var blocking = new BlockingHealthCheck();
+        var service = new HealthCheckService(
+            TestNullLogger.Instance,
+            timeProvider: null,
+            checkInterval: TimeSpan.FromMilliseconds(25),
+            registerBuiltInHealthChecks: false);
+        service.RegisterHealthCheck(blocking);
+
+        var started = await Task.WhenAny(blocking.Started.Task, Task.Delay(TimeSpan.FromSeconds(10)));
+        Assert.Same(blocking.Started.Task, started);
+
+        var disposeTask = Task.Run(() => service.Dispose());
+        await Task.Delay(100);
+
+        Assert.False(disposeTask.IsCompleted, "Dispose returned while the periodic check was still executing");
+
+        blocking.Release.SetResult(true);
+        var disposed = await Task.WhenAny(disposeTask, Task.Delay(TimeSpan.FromSeconds(10)));
+        Assert.Same(disposeTask, disposed);
+        Assert.True(blocking.Completed);
+    }
+
+    private sealed class BlockingHealthCheck : IHealthCheck
+    {
+        public TaskCompletionSource<bool> Started { get; } = new();
+        public TaskCompletionSource<bool> Release { get; } = new();
+        public bool Completed { get; private set; }
+
+        public string Name => "Blocking";
+        public string Description => "Blocks until released";
+
+        public async Task<HealthCheckResult> CheckHealthAsync(CancellationToken cancellationToken = default)
+        {
+            Started.TrySetResult(true);
+            await Release.Task;
+            Completed = true;
+            return HealthCheckResult.Healthy("released");
+        }
+    }
 }

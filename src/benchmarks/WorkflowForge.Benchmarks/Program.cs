@@ -35,6 +35,8 @@ public class Program
             Console.WriteLine("  2. Workflow Throughput Benchmark");
             Console.WriteLine("  3. Memory Allocation Benchmark");
             Console.WriteLine("  4. Concurrency Benchmark");
+            Console.WriteLine("  5. Persistence Benchmark");
+            Console.WriteLine("  6. Instances Benchmark");
             Console.WriteLine();
             Console.WriteLine("To validate all benchmarks: dotnet run --configuration Release -- --validate");
             Console.WriteLine();
@@ -43,6 +45,8 @@ public class Program
             BenchmarkRunner.Run<WorkflowThroughputBenchmark>(CreateConfig());
             BenchmarkRunner.Run<MemoryAllocationBenchmark>(CreateConfig());
             BenchmarkRunner.Run<ConcurrencyBenchmark>(CreateConfig());
+            BenchmarkRunner.Run<PersistenceBenchmark>(CreateConfig());
+            BenchmarkRunner.Run<InstancesBenchmark>(CreateConfig());
 
             Console.WriteLine();
             Console.WriteLine("================================================================");
@@ -106,6 +110,33 @@ public class Program
             b.TaskBasedConcurrency().GetAwaiter().GetResult();
         });
 
+        allPassed &= ValidateBenchmark("Persistence", () =>
+        {
+            var b = new PersistenceBenchmark { OperationCount = 3 };
+            b.Setup();
+            b.SaveSnapshot().GetAwaiter().GetResult();
+            b.LoadSnapshot().GetAwaiter().GetResult();
+            b.ConditionalSave().GetAwaiter().GetResult();
+            b.WorkflowRunWithoutCheckpointing().GetAwaiter().GetResult();
+            b.WorkflowRunWithCheckpointing().GetAwaiter().GetResult();
+            b.Cleanup();
+        });
+
+        allPassed &= ValidateBenchmark("Instances", () =>
+        {
+            var b = new InstancesBenchmark();
+            b.Setup();
+            b.StartAndWaitInstance().GetAwaiter().GetResult();
+            b.SetupSignalWaitingInstance();
+            b.SignalWaitingInstance().GetAwaiter().GetResult();
+            b.CleanupSignalWaitingInstance();
+            b.SetupPublishSignalFanOut();
+            b.PublishSignalFanOut().GetAwaiter().GetResult();
+            b.CleanupPublishSignalFanOut();
+            b.CleanupStartAndWaitInstance();
+            b.Cleanup();
+        });
+
         Console.WriteLine();
         Console.WriteLine(allPassed
             ? "═══ ALL VALIDATIONS PASSED ═══"
@@ -117,25 +148,19 @@ public class Program
     {
         try
         {
-            try
-            {
-                action();
-                Console.WriteLine($"  [PASS] {name}");
-                return true;
-            }
-            catch (Exception ex)
-            {
-                // Expected benchmark failure: report and continue with other validations.
-                Console.WriteLine($"  [FAIL] {name}: {ex.GetType().FullName}: {ex.Message}");
-                Console.WriteLine(ex.ToString());
-                return false;
-            }
+            action();
+            Console.WriteLine($"  [PASS] {name}");
+            return true;
         }
-        catch (Exception ex) when (!IsCriticalException(ex))
+        catch (Exception ex) when (IsCriticalException(ex))
         {
-            // Non-critical exception that escaped the inner handler; treat as a benchmark failure.
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // Expected benchmark failure: report and continue with other validations.
             Console.WriteLine($"  [FAIL] {name}: {ex.GetType().FullName}: {ex.Message}");
-            Console.WriteLine(ex.ToString());
+            Console.WriteLine(ex);
             return false;
         }
     }

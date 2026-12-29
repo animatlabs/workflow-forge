@@ -49,18 +49,20 @@ namespace WorkflowForge.Extensions.Observability.HealthChecks
                 HealthStatus status;
                 string description;
 
-                // Simple heuristic: if Gen2 collections are frequent relative to Gen0
+                // Process-lifetime average, not a current-window rate: GC.CollectionCount
+                // returns totals since process start, so a long-running host trends toward
+                // Degraded regardless of recent pressure.
                 var gen2Ratio = gen0Collections > 0 ? (double)gen2Collections / gen0Collections : 0;
 
-                if (gen2Ratio > 0.1) // More than 10% Gen2 collections
+                // Both tiers report Degraded; only the description distinguishes heavy
+                // from moderate pressure. Escalating the >10% tier to Unhealthy would
+                // change observable status and is deferred to 3.0.
+                if (gen2Ratio > 0.05)
                 {
                     status = HealthStatus.Degraded;
-                    description = $"High GC pressure: {gen2Collections} Gen2 collections ({gen2Ratio:P1} ratio)";
-                }
-                else if (gen2Ratio > 0.05) // More than 5% Gen2 collections
-                {
-                    status = HealthStatus.Degraded;
-                    description = $"Moderate GC pressure: {gen2Collections} Gen2 collections ({gen2Ratio:P1} ratio)";
+                    description = gen2Ratio > 0.1
+                        ? $"High GC pressure: {gen2Collections} Gen2 collections ({gen2Ratio:P1} ratio)"
+                        : $"Moderate GC pressure: {gen2Collections} Gen2 collections ({gen2Ratio:P1} ratio)";
                 }
                 else
                 {

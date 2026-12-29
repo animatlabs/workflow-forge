@@ -6,15 +6,6 @@ using System.Threading.Tasks;
 
 namespace WorkflowForge.Packaging.Smoke.Tests;
 
-#if NET48
-public class PackagingSmokeShould
-{
-    [Fact(Skip = "Packaging smoke runs on net8.0/net10.0 (build-linux). net48 is listed only for solution net48 test graph.")]
-    public void SkippedOnNetFramework()
-    {
-    }
-}
-#else
 [Collection(PackagingCollection.Name)]
 public class PackagingSmokeShould
 {
@@ -22,6 +13,7 @@ public class PackagingSmokeShould
     public async Task RunConsumer_GivenPackedCoreAndIlRepackExtensions()
     {
         var repoRoot = FindRepoRoot();
+        PackagingTestEnvironment.AssertReleaseOutputsBuilt(repoRoot);
         var uniqueId = $"{DateTime.UtcNow.Ticks}_{Guid.NewGuid():N}";
         var workRoot = Path.Combine(Path.GetTempPath(), "WorkflowForge.Packaging.Smoke", uniqueId);
         var feedDir = Path.Combine(workRoot, "feed");
@@ -114,7 +106,7 @@ public class PackagingSmokeShould
                 foundry.UsePollyRetry(maxRetryAttempts: 2);
 
                 using var smith = global::WorkflowForge.WorkflowForge.CreateSmith();
-                Console.WriteLine(smith != null ? "ok" : "fail");
+                Console.WriteLine(smith != null ? "SMOKE-OK" : "SMOKE-FAIL");
                 """);
 
             await RunDotnetAsync(Path.Combine(consumerDir, "Consumer"), $"build \"{consumerProject}\" -c Release");
@@ -123,7 +115,9 @@ public class PackagingSmokeShould
                 Path.Combine(consumerDir, "Consumer"),
                 $"run --project \"{consumerProject}\" -c Release --no-build");
 
-            Assert.Contains("ok", output, StringComparison.Ordinal);
+            // Distinctive sentinels: "ok" alone also matches build output such as "serilog-ok".
+            Assert.Contains("SMOKE-OK", output, StringComparison.Ordinal);
+            Assert.DoesNotContain("SMOKE-FAIL", output, StringComparison.Ordinal);
         }
         finally
         {
@@ -143,12 +137,19 @@ public class PackagingSmokeShould
             UseShellExecute = false,
         };
 
+        // Reused build processes outlive this command and keep its output open, which stalls the reads below.
+        psi.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+        psi.Environment["DOTNET_CLI_USE_MSBUILD_SERVER"] = "0";
+        psi.Environment["UseSharedCompilation"] = "false";
+
         using var process = Process.Start(psi)
             ?? throw new InvalidOperationException("Failed to start dotnet process.");
 
-        var stdout = await process.StandardOutput.ReadToEndAsync();
-        var stderr = await process.StandardError.ReadToEndAsync();
+        var outputTask = process.StandardOutput.ReadToEndAsync();
+        var errorTask = process.StandardError.ReadToEndAsync();
         await process.WaitForExitAsync();
+        var stdout = await outputTask;
+        var stderr = await errorTask;
 
         if (process.ExitCode != 0)
         {
@@ -197,7 +198,11 @@ public class PackagingSmokeShould
             {
                 Task.Delay(100 * (attempt + 1)).GetAwaiter().GetResult();
             }
+            catch
+            {
+                // Final attempt: swallow like PackageClosureShould.TryDeleteDirectory — this runs
+                // in a finally block, so a throw here would mask the real test outcome.
+            }
         }
     }
 }
-#endif

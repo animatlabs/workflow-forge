@@ -119,6 +119,34 @@ public class PollyMiddlewareShould : IDisposable
     }
 
     [Fact]
+    public async Task RethrowCancellationWithoutErrorLog_GivenCancelledToken()
+    {
+        var logger = new Mock<IWorkflowForgeLogger>();
+        logger.Setup(l => l.BeginScope(It.IsAny<object>(), It.IsAny<IDictionary<string, string>?>()))
+            .Returns(Mock.Of<IDisposable>());
+        var middleware = PollyMiddleware.WithRetryPolicy(logger.Object, maxRetryAttempts: 1);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => middleware.ExecuteAsync(
+            _operation,
+            _foundry,
+            null,
+            _ => throw new OperationCanceledException(cts.Token),
+            cts.Token));
+
+        logger.Verify(l => l.LogError(
+            It.IsAny<Exception>(),
+            It.IsAny<string>(),
+            It.IsAny<object[]>()), Times.Never);
+        logger.Verify(l => l.LogError(
+            It.IsAny<IDictionary<string, string>>(),
+            It.IsAny<Exception>(),
+            It.IsAny<string>(),
+            It.IsAny<object[]>()), Times.Never);
+    }
+
+    [Fact]
     public void ReturnCircuitBreakerMiddlewareWithCorrectName_GivenWithCircuitBreakerPolicy()
     {
         var logger = TestNullLogger.Instance;
@@ -220,6 +248,79 @@ public class PollyMiddlewareShould : IDisposable
 
         Assert.Equal("BrokenCircuitException", ex.GetType().Name);
         Assert.Contains("Circuit breaker is open", ex.Message);
+    }
+
+    [Fact]
+    public async Task OpenTheCircuitAfterTwoConsecutiveFailures_GivenWithCircuitBreakerPolicyFailureThresholdTwo()
+    {
+        var logger = TestNullLogger.Instance;
+        var middleware = PollyMiddleware.WithCircuitBreakerPolicy(
+            logger,
+            failureThreshold: 2,
+            durationOfBreak: TimeSpan.FromSeconds(5));
+
+        Task<object?> Next(CancellationToken _) => throw new InvalidOperationException("fail");
+
+        for (int i = 0; i < 2; i++)
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                middleware.ExecuteAsync(_operation, _foundry, null, Next, CancellationToken.None));
+        }
+
+        var ex = await Assert.ThrowsAnyAsync<Exception>(() =>
+            middleware.ExecuteAsync(_operation, _foundry, null, Next, CancellationToken.None));
+
+        Assert.Equal("BrokenCircuitException", ex.GetType().Name);
+    }
+
+    [Fact]
+    public async Task KeepTheCircuitClosedUntilTenConsecutiveFailures_GivenWithCircuitBreakerPolicyFailureThresholdTen()
+    {
+        var logger = TestNullLogger.Instance;
+        var middleware = PollyMiddleware.WithCircuitBreakerPolicy(
+            logger,
+            failureThreshold: 10,
+            durationOfBreak: TimeSpan.FromSeconds(5));
+
+        Task<object?> Next(CancellationToken _) => throw new InvalidOperationException("fail");
+
+        // The circuit must stay closed for the first 9 failures.
+        for (int i = 0; i < 9; i++)
+        {
+            var before = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                middleware.ExecuteAsync(_operation, _foundry, null, Next, CancellationToken.None));
+            Assert.Equal("fail", before.Message);
+        }
+
+        // The 10th consecutive failure opens the circuit.
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            middleware.ExecuteAsync(_operation, _foundry, null, Next, CancellationToken.None));
+
+        var ex = await Assert.ThrowsAnyAsync<Exception>(() =>
+            middleware.ExecuteAsync(_operation, _foundry, null, Next, CancellationToken.None));
+
+        Assert.Equal("BrokenCircuitException", ex.GetType().Name);
+    }
+
+    [Fact]
+    public async Task NotCrashAndKeepTheCircuitClosed_GivenWithCircuitBreakerPolicyFailureThresholdAboveTen()
+    {
+        var logger = TestNullLogger.Instance;
+        var middleware = PollyMiddleware.WithCircuitBreakerPolicy(
+            logger,
+            failureThreshold: 50,
+            durationOfBreak: TimeSpan.FromSeconds(5));
+
+        Task<object?> Next(CancellationToken _) => throw new InvalidOperationException("fail");
+
+        // A threshold above 10 must not crash the factory, and a few failures
+        // must surface the original exception while the circuit is still closed.
+        for (int i = 0; i < 3; i++)
+        {
+            var before = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                middleware.ExecuteAsync(_operation, _foundry, null, Next, CancellationToken.None));
+            Assert.Equal("fail", before.Message);
+        }
     }
 
     [Fact]

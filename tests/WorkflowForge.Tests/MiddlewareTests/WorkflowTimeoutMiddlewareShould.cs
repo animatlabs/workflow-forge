@@ -73,6 +73,26 @@ public class WorkflowTimeoutMiddlewareShould
     }
 
     [Fact]
+    public async Task ThrowBeforeWorkflowRuns_GivenNegativePerWorkflowTimeoutOverride()
+    {
+        var foundry = CreateTestFoundry();
+        foundry.Properties[FoundryPropertyKeys.WorkflowTimeout] = TimeSpan.FromMilliseconds(-1);
+        var logger = Mock.Of<IWorkflowForgeLogger>();
+        var middleware = new WorkflowTimeoutMiddleware(TimeSpan.FromMinutes(1), logger);
+        var workflow = Mock.Of<IWorkflow>(w => w.Name == "NegativeOverride");
+        var invoked = false;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            middleware.ExecuteAsync(workflow, foundry, () =>
+            {
+                invoked = true;
+                return Task.CompletedTask;
+            }));
+
+        Assert.False(invoked);
+    }
+
+    [Fact]
     public async Task CompleteNormally_GivenWorkflowFasterThanTimeout()
     {
         using var smith = WorkflowForge.CreateSmith();

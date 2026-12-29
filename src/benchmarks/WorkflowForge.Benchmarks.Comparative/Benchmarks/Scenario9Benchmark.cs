@@ -34,12 +34,12 @@ public class Scenario9Benchmark
         _elsaScenario.CleanupAsync().GetAwaiter().GetResult();
     }
 
-    [Benchmark(Baseline = true, Description = "WorkflowForge - State Machine")]
+    [Benchmark(Baseline = true, Description = "WorkflowForge - State Transitions")]
     public async Task<ScenarioResult> WorkflowForge_StateMachine() => await _workflowForgeScenario.ExecuteAsync();
 
-    [Benchmark(Description = "WorkflowCore - State Machine")]
+    [Benchmark(Description = "WorkflowCore - State Transitions")]
     public async Task<ScenarioResult> WorkflowCore_StateMachine() => await _workflowCoreScenario.ExecuteAsync();
 
-    [Benchmark(Description = "Elsa - State Machine")]
+    [Benchmark(Description = "Elsa - State Transitions")]
     public async Task<ScenarioResult> Elsa_StateMachine() => await _elsaScenario.ExecuteAsync();
 }

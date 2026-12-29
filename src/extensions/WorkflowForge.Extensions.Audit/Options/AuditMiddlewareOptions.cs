@@ -103,7 +103,8 @@ namespace WorkflowForge.Extensions.Audit.Options
         Minimal,
 
         /// <summary>
-        /// Adds execution IDs, status, duration, audit timestamp and user context.
+        /// Adds the operation duration, the audit timestamp and the initiator (when user context is
+        /// configured and known) on top of the Minimal fields. Foundry properties are still excluded.
         /// </summary>
         Standard,
 

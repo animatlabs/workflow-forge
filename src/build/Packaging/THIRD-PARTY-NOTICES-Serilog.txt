@@ -4,11 +4,11 @@ WorkflowForge.Extensions.Logging.Serilog — third-party notices
 This package redistributes the following libraries in binary form. They are merged into this
 package's assembly at build time and therefore do not appear as NuGet dependencies.
 
-Serilog 4.4.0 — Apache License 2.0
+Serilog 4.4.2 — Apache License 2.0
   Copyright (c) Serilog Contributors
   https://github.com/serilog/serilog/blob/dev/LICENSE
 
-Serilog.Sinks.Console 6.1.1 — Apache License 2.0
+Serilog.Sinks.Console 6.1.2 — Apache License 2.0
   Copyright (c) Serilog Contributors
   https://github.com/serilog/serilog-sinks-console/blob/dev/LICENSE
 

@@ -1,4 +1,6 @@
+using System;
 using System.Threading.Tasks;
+using WorkflowForge.Abstractions;
 using Xunit;
 
 namespace WorkflowForge.Extensions.Observability.Performance.Tests;
@@ -46,5 +48,14 @@ public class PerformanceMonitoringResetShould
         await smith.ForgeAsync(workflow, foundry);
 
         Assert.Null(foundry.GetPerformanceStatistics());
+    }
+
+    [Fact]
+    public void ThrowInvalidOperationException_GivenFoundryWithoutServiceStore()
+    {
+        var foundryMock = new Mock<IWorkflowFoundry>();
+        foundryMock.Setup(f => f.Services).Returns((IFoundryServices)null!);
+
+        Assert.Throws<InvalidOperationException>(() => foundryMock.Object.EnablePerformanceMonitoring());
     }
 }

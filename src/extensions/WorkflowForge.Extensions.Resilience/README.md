@@ -39,8 +39,9 @@ await smith.ForgeAsync(workflow, foundry);
 - `IWorkflowResilienceStrategy` is the single extension point for delay and retry decisions.
 - Ships exponential backoff, fixed interval, and random (jitter) helpers.
 - `RetryPolicySettings` centralizes attempt counts and delay bounds.
-- A `CircuitBreakerMiddleware` is exposed here, but you must supply your own
-  `ICircuitBreakerPolicy`; for a ready-made breaker use **WorkflowForge.Extensions.Resilience.Polly**.
+- `CircuitBreakerPolicy` is a ready-to-use `ICircuitBreakerPolicy` configured by
+  `CircuitBreakerSettings`; you can also supply your own policy implementation. For Polly-based
+  resilience use **WorkflowForge.Extensions.Resilience.Polly**.
 
 ## Retry strategies
 
@@ -97,7 +98,7 @@ public class CustomRetryStrategy : ResilienceStrategyBase
         CancellationToken cancellationToken)
     {
         // Custom retry logic
-        return attemptNumber < 5 && exception is TransientException;
+        return attemptNumber < 5 && exception is TimeoutException;
     }
 
     public override TimeSpan GetRetryDelay(int attemptNumber, Exception exception)
@@ -118,6 +119,8 @@ public class CustomRetryStrategy : ResilienceStrategyBase
 ### Retry policy settings
 
 ```csharp
+using WorkflowForge.Extensions.Resilience.Configurations;
+
 var settings = new RetryPolicySettings
 {
     StrategyType = RetryStrategyType.ExponentialBackoff,
@@ -188,6 +191,31 @@ public interface IWorkflowResilienceStrategy
 **This package** fits when you want to avoid a third-party policy library and simple retry timing is enough.
 
 **WorkflowForge.Extensions.Resilience.Polly** fits when you need a ready-made circuit breaker or stacked policies. Polly is ILRepacked there; this package pulls in no third-party policy library (only small BCL polyfills).
+
+## Circuit breaker
+
+```csharp
+using WorkflowForge.Extensions.Resilience.Abstractions;
+using WorkflowForge.Extensions.Resilience.Configurations;
+
+var settings = new CircuitBreakerSettings
+{
+    IsEnabled = true,
+    FailureThreshold = 5,
+    TimeWindow = TimeSpan.FromSeconds(30),
+    OpenDuration = TimeSpan.FromSeconds(60)
+};
+
+using var policy = new CircuitBreakerPolicy(settings);
+var middleware = new CircuitBreakerMiddleware(policy, logger);
+foundry.AddMiddleware(middleware);
+```
+
+`CircuitBreakerSettings` is this package's configuration. Do not confuse it with
+`Polly.CircuitBreaker.CircuitBreakerStrategyOptions`, which is Polly's own builder type and is
+not part of this package's public API. In the Polly extension, `PollyCircuitBreakerSettings`
+is translated into that Polly type by `PollyPipelineBuilder.CreateCircuitBreakerOptions`.
+
 
 ## Links
 

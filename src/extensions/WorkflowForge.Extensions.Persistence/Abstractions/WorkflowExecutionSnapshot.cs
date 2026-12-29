@@ -26,7 +26,7 @@ namespace WorkflowForge.Extensions.Persistence.Abstractions
 
         /// <summary>
         /// Index of the next operation to execute.
-        /// -1 indicates not started; value N means operation at index N is next.
+        /// Value N means the operation at index N is next; the middleware never writes a -1 sentinel.
         /// </summary>
         public int NextOperationIndex { get; set; }
 

@@ -33,7 +33,7 @@ namespace WorkflowForge.Extensions.Validation
         public ValidationResult(bool isValid, IEnumerable<ValidationError> errors)
         {
             IsValid = isValid;
-            Errors = errors?.ToList() ?? new List<ValidationError>();
+            Errors = (errors?.ToList() ?? new List<ValidationError>()).AsReadOnly();
         }
 
         /// <summary>

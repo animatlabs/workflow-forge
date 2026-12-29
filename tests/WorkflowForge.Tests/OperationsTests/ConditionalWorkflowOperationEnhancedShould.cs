@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using WorkflowForge.Abstractions;
+using WorkflowForge.Exceptions;
 using WorkflowForge.Operations;
 
 namespace WorkflowForge.Tests.OperationsTests;
@@ -152,8 +153,10 @@ public class ConditionalWorkflowOperationEnhancedShould
     }
 
     [Fact]
-    public async Task PropagateToCondition_GivenCancellation()
+    public async Task ContinueExecuting_GivenPreCancelledToken()
     {
+        // A pre-cancelled token is forwarded to the condition and branch operations, not
+        // pre-checked by ConditionalWorkflowOperation itself, so execution still completes.
         using var cts = new CancellationTokenSource();
         var conditionCalled = false;
         var condition = new Func<object?, IWorkflowFoundry, CancellationToken, Task<bool>>((_, _, ct) =>
@@ -179,6 +182,32 @@ public class ConditionalWorkflowOperationEnhancedShould
     #endregion ForgeAsync - Condition evaluation
 
     #region RestoreAsync
+
+    [Fact]
+    public async Task RouteRestoreToFalseBranch_GivenConditionDelegateThrows()
+    {
+        // Pins current behavior: when the condition delegate throws, the failure surfaces as a
+        // WorkflowOperationException wrapping the original exception (F062/F063), and
+        // _lastConditionResult keeps its default false value, so a subsequent restore routes to
+        // the false branch even though no branch executed.
+        var condition = new Func<object?, IWorkflowFoundry, CancellationToken, Task<bool>>((_, _, _) =>
+            Task.FromException<bool>(new InvalidOperationException("Condition failed")));
+        var trueOp = new Mock<IWorkflowOperation>();
+        var falseOp = new Mock<IWorkflowOperation>();
+        falseOp.Setup(x => x.RestoreAsync(It.IsAny<object?>(), It.IsAny<IWorkflowFoundry>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        var operation = new ConditionalWorkflowOperation(condition, trueOp.Object, falseOp.Object);
+        var foundry = new Mock<IWorkflowFoundry>().Object;
+
+        var ex = await Assert.ThrowsAsync<WorkflowOperationException>(() => operation.ForgeAsync("input", foundry));
+        Assert.IsType<InvalidOperationException>(ex.InnerException);
+
+        await operation.RestoreAsync("output", foundry);
+
+        falseOp.Verify(x => x.RestoreAsync("output", foundry, It.IsAny<CancellationToken>()), Times.Once);
+        trueOp.Verify(x => x.RestoreAsync(It.IsAny<object?>(), It.IsAny<IWorkflowFoundry>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
 
     [Fact]
     public async Task RestoreTrueOperation_GivenLastConditionWasTrue()
@@ -217,6 +246,28 @@ public class ConditionalWorkflowOperationEnhancedShould
         await operation.RestoreAsync("falseOutput", foundry);
 
         falseOp.Verify(x => x.RestoreAsync("falseOutput", foundry, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task RouteRestoreToFalseBranch_GivenNeverExecutedOperation()
+    {
+        // Pins current behavior: _lastConditionResult defaults to false, so restoring a
+        // never-executed operation routes compensation to the false branch even though
+        // neither branch ever ran. Flagged as a 3.0 design concern (restore of an
+        // unexecuted branch), not treated as intended semantics.
+        var condition = new Func<object?, IWorkflowFoundry, CancellationToken, Task<bool>>((_, _, _) => Task.FromResult(true));
+        var trueOp = new Mock<IWorkflowOperation>();
+        var falseOp = new Mock<IWorkflowOperation>();
+        falseOp.Setup(x => x.RestoreAsync(It.IsAny<object?>(), It.IsAny<IWorkflowFoundry>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        var operation = new ConditionalWorkflowOperation(condition, trueOp.Object, falseOp.Object);
+        var foundry = new Mock<IWorkflowFoundry>().Object;
+
+        await operation.RestoreAsync("output", foundry);
+
+        falseOp.Verify(x => x.RestoreAsync("output", foundry, It.IsAny<CancellationToken>()), Times.Once);
+        trueOp.Verify(x => x.RestoreAsync(It.IsAny<object?>(), It.IsAny<IWorkflowFoundry>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

@@ -88,6 +88,22 @@ public class PersistenceOptionBehaviourShould
     }
 
     [Fact]
+    public async Task NotDeleteSnapshot_GivenDeleteSnapshotOnWorkflowCompleteIsFalse()
+    {
+        var provider = new RecordingProvider();
+
+        await RunAsync("KeepSnapshot", provider, new PersistenceOptions
+        {
+            InstanceId = "keep-snapshot",
+            WorkflowKey = "KeepSnapshot",
+            DeleteSnapshotOnWorkflowComplete = false
+        });
+
+        Assert.Equal(0, provider.Deletes);
+        Assert.Equal(new[] { 1, 2, 3 }, provider.SavedNextIndexes.ToArray());
+    }
+
+    [Fact]
     public async Task SkipTheFinalCheckpoint_GivenPersistOnWorkflowCompleteIsFalse()
     {
         var provider = new RecordingProvider();

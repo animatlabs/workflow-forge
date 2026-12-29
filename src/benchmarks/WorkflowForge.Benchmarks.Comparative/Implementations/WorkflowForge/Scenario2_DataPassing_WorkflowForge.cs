@@ -1,3 +1,4 @@
+using WorkflowForge.Abstractions;
 using WorkflowForge.Benchmarks.Comparative.Scenarios;
 using WorkflowForge.Extensions;
 using WorkflowForge.Operations;
@@ -11,6 +12,7 @@ namespace WorkflowForge.Benchmarks.Comparative.Implementations.WorkflowForge;
 public class Scenario2_DataPassing_WorkflowForge : IWorkflowScenario
 {
     private readonly ScenarioParameters _parameters;
+    private IWorkflowFoundry _foundry = null!;
 
     public string Name => "Data Passing Workflow";
     public string Description => $"Pass and increment data across {_parameters.OperationCount} operations";
@@ -22,14 +24,9 @@ public class Scenario2_DataPassing_WorkflowForge : IWorkflowScenario
 
     public Task SetupAsync()
     {
-        return Task.CompletedTask;
-    }
+        // Definition registration belongs in setup; the timed region covers execution only.
+        _foundry = global::WorkflowForge.WorkflowForge.CreateFoundry("DataPassing");
 
-    public async Task<ScenarioResult> ExecuteAsync()
-    {
-        using var foundry = global::WorkflowForge.WorkflowForge.CreateFoundry("DataPassing");
-
-        // Add operations that pass output to the next operation
         for (int i = 0; i < _parameters.OperationCount; i++)
         {
             var operationIndex = i;
@@ -40,15 +37,20 @@ public class Scenario2_DataPassing_WorkflowForge : IWorkflowScenario
                 return currentValue + 1;
             });
 
-            foundry.AddOperation(operation);
+            _foundry.AddOperation(operation);
         }
 
-        await foundry.ForgeAsync();
+        return Task.CompletedTask;
+    }
+
+    public async Task<ScenarioResult> ExecuteAsync()
+    {
+        await _foundry.ForgeAsync();
 
         // Use the public orchestrator-level API instead of internal constants
         var lastIndex = _parameters.OperationCount - 1;
         var lastOperationName = $"DataOp_{lastIndex}";
-        var finalValue = foundry.GetOperationOutput<int>(lastIndex, lastOperationName);
+        var finalValue = _foundry.GetOperationOutput<int>(lastIndex, lastOperationName);
         var success = finalValue == _parameters.OperationCount;
 
         return new ScenarioResult
@@ -62,6 +64,7 @@ public class Scenario2_DataPassing_WorkflowForge : IWorkflowScenario
 
     public Task CleanupAsync()
     {
+        _foundry?.Dispose();
         return Task.CompletedTask;
     }
 }

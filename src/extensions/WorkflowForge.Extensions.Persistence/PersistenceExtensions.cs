@@ -18,6 +18,7 @@ namespace WorkflowForge.Extensions.Persistence
         /// <param name="options">Configuration options for persistence behavior.</param>
         /// <returns>The same <see cref="IWorkflowFoundry"/> for fluent chaining.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="foundry"/> or <paramref name="provider"/> is null.</exception>
+        /// <exception cref="InvalidOperationException">Thrown when persistence middleware is already registered on the foundry.</exception>
         public static IWorkflowFoundry UsePersistence(
             this IWorkflowFoundry foundry,
             IWorkflowPersistenceProvider provider,
@@ -36,7 +37,38 @@ namespace WorkflowForge.Extensions.Persistence
                 return foundry;
             }
 
+            if (foundry.Properties.TryGetValue(PersistenceMiddleware.MiddlewareRegisteredKey, out var already) && already is true)
+            {
+                throw new InvalidOperationException(
+                    "Persistence middleware is already registered on this foundry. Call UsePersistence only once per foundry.");
+            }
+
+            foundry.Properties[PersistenceMiddleware.MiddlewareRegisteredKey] = true;
             foundry.AddMiddleware(new PersistenceMiddleware(provider, options));
+            return foundry;
+        }
+
+        /// <summary>
+        /// Binds stable snapshot lookup keys on the foundry before the first operation runs.
+        /// Bound keys take precedence over the keys <see cref="PersistenceMiddleware"/> would otherwise derive.
+        /// They must match <see cref="PersistenceOptions.InstanceId"/> and <see cref="PersistenceOptions.WorkflowKey"/> when those are set.
+        /// </summary>
+        /// <param name="foundry">The foundry whose snapshot keys are set.</param>
+        /// <param name="foundryKey">Stable foundry execution identifier for <see cref="IWorkflowPersistenceProvider.TryLoadAsync"/>.</param>
+        /// <param name="workflowKey">Stable workflow identifier for snapshot lookup.</param>
+        /// <returns>The same <see cref="IWorkflowFoundry"/> for fluent chaining.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="foundry"/> is null.</exception>
+        public static IWorkflowFoundry BindPersistenceSnapshotKeys(
+            this IWorkflowFoundry foundry,
+            Guid foundryKey,
+            Guid workflowKey)
+        {
+            if (foundry == null)
+                throw new ArgumentNullException(nameof(foundry));
+
+            foundry.Properties[PersistenceMiddleware.SnapshotFoundryKey] = foundryKey;
+            foundry.Properties[PersistenceMiddleware.SnapshotWorkflowKey] = workflowKey;
+            foundry.Properties[PersistenceMiddleware.SnapshotKeysBoundFlag] = true;
             return foundry;
         }
     }

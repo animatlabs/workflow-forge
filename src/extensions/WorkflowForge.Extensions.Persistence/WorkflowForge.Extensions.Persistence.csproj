@@ -34,17 +34,7 @@
 
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <WarningsAsErrors />
-    <WarningsNotAsErrors>CS1591</WarningsNotAsErrors>
-    <PackageReleaseNotes><![CDATA[WorkflowForge.Extensions.Persistence 2.2.0
-
-BREAKING
-- Removed PersistenceOptions.MaxVersions and the duplicate PersistenceMiddlewareOptions type. IWorkflowPersistenceProvider stores one snapshot per key, so versioning was not implementable, and the duplicate type bound the same configuration section with different defaults.
-
-Fixed
-- PersistOnOperationComplete, PersistOnWorkflowComplete and PersistOnFailure now each change when a checkpoint is written. PersistOnFailure in particular wrote nothing before, because the checkpoint ran only after a successful operation.
-
-Full changelog: https://github.com/animatlabs/workflow-forge/blob/main/CHANGELOG.md#220---2026-09-15]]></PackageReleaseNotes>
-  </PropertyGroup>
+    </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="../../core/WorkflowForge/WorkflowForge.csproj" />
@@ -64,6 +54,10 @@ Full changelog: https://github.com/animatlabs/workflow-forge/blob/main/CHANGELOG
 
   <ItemGroup>
     <None Include="../../../icon.png" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="WorkflowForge.Extensions.Persistence.Recovery, PublicKey=00240000048000009400000006020000002400005253413100040000010001009d883a96b0c1cfcb01446b2ba3852a92b3bc02360271519ee55b0b7fa1b6800caa47bb0549aa61d1ffc32a5a868596e3f232b875cca12d4e16bb28344a4aa91f233a28fb18bffbf962d661c1120760cc04b8431fd2e2c02104b92095e7ffd7ebd58ccac1fdb32ac7418d60176305494ee7d3f86192d8d4acef83642b81ce5ed2" />
   </ItemGroup>
 
 </Project>

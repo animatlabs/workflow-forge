@@ -1,3 +1,4 @@
+using WorkflowForge.Abstractions;
 using WorkflowForge.Benchmarks.Comparative.Scenarios;
 using WorkflowForge.Extensions;
 
@@ -10,6 +11,7 @@ namespace WorkflowForge.Benchmarks.Comparative.Implementations.WorkflowForge;
 public class Scenario1_SimpleSequential_WorkflowForge : IWorkflowScenario
 {
     private readonly ScenarioParameters _parameters;
+    private IWorkflowFoundry _foundry = null!;
 
     public string Name => "Simple Sequential Workflow";
     public string Description => $"Execute {_parameters.OperationCount} simple sequential operations";
@@ -21,19 +23,15 @@ public class Scenario1_SimpleSequential_WorkflowForge : IWorkflowScenario
 
     public Task SetupAsync()
     {
-        // Use high-performance configuration for fair comparison
-        return Task.CompletedTask;
-    }
+        // Foundry creation and operation registration are setup, not execution. The competitors
+        // register their workflow definitions in SetupAsync too, so the timed region here covers
+        // the same work: running the prepared workflow.
+        _foundry = global::WorkflowForge.WorkflowForge.CreateFoundry("SimpleSequential");
 
-    public async Task<ScenarioResult> ExecuteAsync()
-    {
-        using var foundry = global::WorkflowForge.WorkflowForge.CreateFoundry("SimpleSequential");
-
-        // Add N sequential operations
         for (int i = 0; i < _parameters.OperationCount; i++)
         {
             var operationIndex = i;
-            foundry.WithOperation($"Operation_{operationIndex}", async (foundry) =>
+            _foundry.WithOperation($"Operation_{operationIndex}", async (foundry) =>
             {
                 // Minimal async work to match other frameworks
                 await Task.Yield();
@@ -41,11 +39,16 @@ public class Scenario1_SimpleSequential_WorkflowForge : IWorkflowScenario
             });
         }
 
+        return Task.CompletedTask;
+    }
+
+    public async Task<ScenarioResult> ExecuteAsync()
+    {
         // Execute workflow
-        await foundry.ForgeAsync();
+        await _foundry.ForgeAsync();
 
         // Validate results
-        var success = foundry.Properties.Count >= _parameters.OperationCount;
+        var success = _foundry.Properties.Count >= _parameters.OperationCount;
 
         return new ScenarioResult
         {
@@ -58,6 +61,7 @@ public class Scenario1_SimpleSequential_WorkflowForge : IWorkflowScenario
 
     public Task CleanupAsync()
     {
+        _foundry?.Dispose();
         return Task.CompletedTask;
     }
 }

@@ -158,6 +158,28 @@ public class PersistenceMiddlewareShould
     }
 
     [Fact]
+    public async Task NotPersistRegistrationMarker_GivenSnapshotSavedDuringRun()
+    {
+        var provider = new InMemoryProvider();
+        var options = new PersistenceOptions { InstanceId = "marker-instance", WorkflowKey = "MarkerWorkflow", DeleteSnapshotOnWorkflowComplete = false };
+        var workflow = WorkflowForge.CreateWorkflow("MarkerWorkflow")
+            .AddOperation("Only", (foundry, ct) => { foundry.SetProperty("done", true); return Task.CompletedTask; })
+            .Build();
+
+        using var foundry = WorkflowForge.CreateFoundry("MarkerWorkflow");
+        foundry.UsePersistence(provider, options);
+        var smith = WorkflowForge.CreateSmith();
+        await smith.ForgeAsync(workflow, foundry);
+
+        var snapshot = await provider.TryLoadAsync(
+            Deterministic(options.InstanceId!),
+            Deterministic(options.WorkflowKey!));
+
+        Assert.NotNull(snapshot);
+        Assert.False(snapshot!.Properties.ContainsKey("__wf_persistence_middleware_registered__"));
+    }
+
+    [Fact]
     public void NotAddMiddleware_GivenUsePersistenceWithEnabledFalse()
     {
         var provider = new InMemoryProvider();

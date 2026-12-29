@@ -51,6 +51,11 @@ namespace WorkflowForge.Extensions.Audit
         CompensationTriggered = 9,
 
         /// <summary>
+        /// Operation paused the workflow, for example to wait for a signal.
+        /// </summary>
+        OperationPaused = 10,
+
+        /// <summary>
         /// Custom audit event.
         /// </summary>
         Custom = 100

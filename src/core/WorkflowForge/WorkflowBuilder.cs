@@ -187,7 +187,11 @@ namespace WorkflowForge
 
         /// <summary>
         /// Adds a workflow operation by type using dependency injection.
-        /// The operation will be resolved from the service provider when the workflow executes.
+        /// The operation is resolved from the service provider eagerly, when it is added to the
+        /// builder: the resolved instance (and its fixed <see cref="IWorkflowOperation.Id"/>) is
+        /// frozen into the built workflow and shared by every execution of it. Register the
+        /// operation as transient and call this method per run if a fresh instance per execution
+        /// is required.
         /// </summary>
         /// <typeparam name="T">The type of operation to add. Must implement IWorkflowOperation.</typeparam>
         /// <returns>The current WorkflowBuilder instance for method chaining.</returns>

@@ -197,13 +197,36 @@ public class PollyMiddlewareOptionsShould
     {
         var options = new PollyMiddlewareOptions
         {
-            CircuitBreaker = { IsEnabled = true, BreakDuration = TimeSpan.FromHours(2) }
+            CircuitBreaker = { IsEnabled = true, BreakDuration = TimeSpan.FromMilliseconds(100) }
         };
 
         var errors = options.Validate();
 
         Assert.Single(errors);
         Assert.Contains("BreakDuration", errors[0]);
+    }
+
+    [Fact]
+    public void ReturnError_GivenValidateWhenRetryMaxAttemptsIsZero()
+    {
+        var options = new PollyMiddlewareOptions { Retry = { MaxRetryAttempts = 0 } };
+
+        var errors = options.Validate();
+
+        Assert.Contains(errors, e => e.Contains("MaxRetryAttempts"));
+    }
+
+    [Fact]
+    public void ReturnError_GivenValidateWhenCircuitBreakerSamplingDurationIsTooShort()
+    {
+        var options = new PollyMiddlewareOptions
+        {
+            CircuitBreaker = { IsEnabled = true, SamplingDuration = TimeSpan.FromMilliseconds(100) }
+        };
+
+        var errors = options.Validate();
+
+        Assert.Contains(errors, e => e.Contains("SamplingDuration"));
     }
 
     [Fact]

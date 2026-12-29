@@ -7,7 +7,7 @@ namespace WorkflowForge.Loggers
 {
     /// <summary>
     /// A null logger implementation that discards all log messages.
-    /// For full structured logging, use WorkflowForge.Extensions.Logging.
+    /// For full structured logging, use WorkflowForge.Extensions.Logging.Serilog.
     /// </summary>
     internal sealed class NullLogger : IWorkflowForgeLogger
     {

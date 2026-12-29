@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using WorkflowForge.Abstractions;
+using WorkflowForge.Options;
 
 namespace WorkflowForge.Tests;
 
@@ -120,6 +121,7 @@ public class WorkflowForgeShould
         // Assert
         Assert.NotNull(foundry);
         Assert.IsAssignableFrom<IWorkflowFoundry>(foundry);
+        Assert.Same(logger, foundry.Logger);
     }
 
     [Fact]
@@ -145,27 +147,38 @@ public class WorkflowForgeShould
         Assert.Throws<ArgumentException>(() => WorkflowForge.CreateFoundry(null!));
     }
 
+    // There is no configuration-profile builder API in the core library; each named profile is
+    // expressed as the WorkflowForgeOptions a profile would set, and each test verifies those
+    // options actually flow through CreateFoundry into the foundry.
+    private static WorkflowForgeOptions CreateDevelopmentOptions() => new() { ContinueOnError = true };
+
+    private static WorkflowForgeOptions CreateProductionOptions() => new() { FailFastCompensation = true, ThrowOnCompensationError = true };
+
+    private static WorkflowForgeOptions CreateHighPerformanceOptions() => new() { EnableOutputChaining = false };
+
     [Fact]
     public void ReturnFoundry_GivenDevelopmentConfiguration()
     {
         // Arrange
         const string workflowName = "TestWorkflow";
+        var options = CreateDevelopmentOptions();
 
         // Act
-        var foundry = WorkflowForge.CreateFoundry(workflowName);
+        var foundry = WorkflowForge.CreateFoundry(workflowName, options: options);
 
         // Assert
         Assert.NotNull(foundry);
         Assert.IsAssignableFrom<IWorkflowFoundry>(foundry);
+        Assert.True(foundry.Options.ContinueOnError);
     }
 
     [Fact]
     public void ValidateWorkflowName_GivenDevelopmentConfiguration()
     {
         // Act & Assert
-        Assert.Throws<ArgumentException>(() => WorkflowForge.CreateFoundry(""));
-        Assert.Throws<ArgumentException>(() => WorkflowForge.CreateFoundry(" "));
-        Assert.Throws<ArgumentException>(() => WorkflowForge.CreateFoundry(null!));
+        Assert.Throws<ArgumentException>(() => WorkflowForge.CreateFoundry("", options: CreateDevelopmentOptions()));
+        Assert.Throws<ArgumentException>(() => WorkflowForge.CreateFoundry(" ", options: CreateDevelopmentOptions()));
+        Assert.Throws<ArgumentException>(() => WorkflowForge.CreateFoundry(null!, options: CreateDevelopmentOptions()));
     }
 
     [Fact]
@@ -174,13 +187,16 @@ public class WorkflowForgeShould
         // Arrange
         const string workflowName = "TestWorkflow";
         var logger = new TestLogger();
+        var options = CreateDevelopmentOptions();
 
         // Act
-        var foundry = WorkflowForge.CreateFoundry(workflowName);
+        var foundry = WorkflowForge.CreateFoundry(workflowName, logger, options: options);
 
         // Assert
         Assert.NotNull(foundry);
         Assert.IsAssignableFrom<IWorkflowFoundry>(foundry);
+        Assert.Same(logger, foundry.Logger);
+        Assert.True(foundry.Options.ContinueOnError);
     }
 
     [Fact]
@@ -188,22 +204,25 @@ public class WorkflowForgeShould
     {
         // Arrange
         const string workflowName = "TestWorkflow";
+        var options = CreateProductionOptions();
 
         // Act
-        var foundry = WorkflowForge.CreateFoundry(workflowName);
+        var foundry = WorkflowForge.CreateFoundry(workflowName, options: options);
 
         // Assert
         Assert.NotNull(foundry);
         Assert.IsAssignableFrom<IWorkflowFoundry>(foundry);
+        Assert.True(foundry.Options.FailFastCompensation);
+        Assert.True(foundry.Options.ThrowOnCompensationError);
     }
 
     [Fact]
     public void ValidateWorkflowName_GivenProductionConfiguration()
     {
         // Act & Assert
-        Assert.Throws<ArgumentException>(() => WorkflowForge.CreateFoundry(""));
-        Assert.Throws<ArgumentException>(() => WorkflowForge.CreateFoundry(" "));
-        Assert.Throws<ArgumentException>(() => WorkflowForge.CreateFoundry(null!));
+        Assert.Throws<ArgumentException>(() => WorkflowForge.CreateFoundry("", options: CreateProductionOptions()));
+        Assert.Throws<ArgumentException>(() => WorkflowForge.CreateFoundry(" ", options: CreateProductionOptions()));
+        Assert.Throws<ArgumentException>(() => WorkflowForge.CreateFoundry(null!, options: CreateProductionOptions()));
     }
 
     [Fact]
@@ -211,22 +230,24 @@ public class WorkflowForgeShould
     {
         // Arrange
         const string workflowName = "TestWorkflow";
+        var options = CreateHighPerformanceOptions();
 
         // Act
-        var foundry = WorkflowForge.CreateFoundry(workflowName);
+        var foundry = WorkflowForge.CreateFoundry(workflowName, options: options);
 
         // Assert
         Assert.NotNull(foundry);
         Assert.IsAssignableFrom<IWorkflowFoundry>(foundry);
+        Assert.False(foundry.Options.EnableOutputChaining);
     }
 
     [Fact]
     public void ValidateWorkflowName_GivenHighPerformanceConfiguration()
     {
         // Act & Assert
-        Assert.Throws<ArgumentException>(() => WorkflowForge.CreateFoundry(""));
-        Assert.Throws<ArgumentException>(() => WorkflowForge.CreateFoundry(" "));
-        Assert.Throws<ArgumentException>(() => WorkflowForge.CreateFoundry(null!));
+        Assert.Throws<ArgumentException>(() => WorkflowForge.CreateFoundry("", options: CreateHighPerformanceOptions()));
+        Assert.Throws<ArgumentException>(() => WorkflowForge.CreateFoundry(" ", options: CreateHighPerformanceOptions()));
+        Assert.Throws<ArgumentException>(() => WorkflowForge.CreateFoundry(null!, options: CreateHighPerformanceOptions()));
     }
 
     [Fact]
@@ -246,6 +267,8 @@ public class WorkflowForgeShould
         // Assert
         Assert.NotNull(foundry);
         Assert.IsAssignableFrom<IWorkflowFoundry>(foundry);
+        Assert.Equal("value1", foundry.Properties["key1"]);
+        Assert.Equal(42, foundry.Properties["key2"]);
     }
 
     [Fact]
@@ -333,6 +356,18 @@ public class WorkflowForgeShould
         // Assert
         Assert.NotNull(smith);
         Assert.IsAssignableFrom<IWorkflowSmith>(smith);
+    }
+
+    [Fact]
+    public void ThrowArgumentException_GivenInvalidOptions()
+    {
+        // Arrange - MaxConcurrentWorkflows beyond the valid range fails smith option validation;
+        // like CreateWorkflow, CreateSmith must not wrap ArgumentException
+        var options = new WorkflowForgeOptions { MaxConcurrentWorkflows = 10001 };
+
+        // Act & Assert
+        var ex = Assert.Throws<ArgumentException>(() => WorkflowForge.CreateSmith(null, null, options));
+        Assert.Contains("MaxConcurrentWorkflows", ex.Message);
     }
 
     // Helper test logger for testing

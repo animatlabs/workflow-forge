@@ -143,7 +143,8 @@ namespace WorkflowForge.Extensions.DependencyInjection.Tests
         {
             var type = foundry.GetType();
             var property = type.GetProperty("MiddlewareCount");
-            return property != null ? (int)property.GetValue(foundry)! : 0;
+            Assert.True(property != null, $"'{type.Name}' no longer exposes a MiddlewareCount property; update this helper instead of asserting against 0.");
+            return (int)property.GetValue(foundry)!;
         }
 
         private class TestModel

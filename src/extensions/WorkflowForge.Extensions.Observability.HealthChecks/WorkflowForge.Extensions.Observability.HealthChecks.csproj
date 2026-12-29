@@ -8,7 +8,6 @@
     <DocumentationFile>bin\$(Configuration)\$(TargetFramework)\$(AssemblyName).xml</DocumentationFile>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <WarningsAsErrors />
-    <WarningsNotAsErrors>CS1591</WarningsNotAsErrors>
     <AssemblyName>WorkflowForge.Extensions.Observability.HealthChecks</AssemblyName>
     <RootNamespace>WorkflowForge.Extensions.Observability.HealthChecks</RootNamespace>
     

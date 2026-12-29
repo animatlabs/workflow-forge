@@ -160,6 +160,19 @@ View traces in:
 - **Application Insights**: Azure Portal
 - **Grafana Tempo**: Grafana dashboard
 
+## Shared observability settings
+
+```csharp
+using WorkflowForge.Extensions.Observability.Performance.Configurations;
+
+var settings = new ObservabilitySettings { EnableTracing = true };
+foundry.EnableOpenTelemetryFromSettings(settings, options =>
+{
+    options.ServiceName = "OrderWorkflow";
+});
+```
+
+
 ## Links
 
 - [Getting Started](https://animatlabs.com/workflow-forge/getting-started/getting-started/)

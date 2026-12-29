@@ -36,10 +36,13 @@ PACKABLE_PROJECTS = [
     "src/extensions/WorkflowForge.Extensions.Observability.OpenTelemetry/WorkflowForge.Extensions.Observability.OpenTelemetry.csproj",
     "src/extensions/WorkflowForge.Extensions.Observability.Performance/WorkflowForge.Extensions.Observability.Performance.csproj",
     "src/extensions/WorkflowForge.Extensions.Persistence/WorkflowForge.Extensions.Persistence.csproj",
+    "src/extensions/WorkflowForge.Extensions.Persistence.Relational/WorkflowForge.Extensions.Persistence.Relational.csproj",
     "src/extensions/WorkflowForge.Extensions.Persistence.Recovery/WorkflowForge.Extensions.Persistence.Recovery.csproj",
+    "src/extensions/WorkflowForge.Extensions.Persistence.Sqlite/WorkflowForge.Extensions.Persistence.Sqlite.csproj",
     "src/extensions/WorkflowForge.Extensions.Resilience/WorkflowForge.Extensions.Resilience.csproj",
     "src/extensions/WorkflowForge.Extensions.Resilience.Polly/WorkflowForge.Extensions.Resilience.Polly.csproj",
     "src/extensions/WorkflowForge.Extensions.Validation/WorkflowForge.Extensions.Validation.csproj",
+    "src/extensions/WorkflowForge.Extensions.Instances/WorkflowForge.Extensions.Instances.csproj",
 ]
 
 ILREPACK_PACKAGE_IDS = {

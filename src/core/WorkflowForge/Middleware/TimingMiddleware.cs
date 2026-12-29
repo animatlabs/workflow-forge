@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using WorkflowForge.Abstractions;
 using WorkflowForge.Constants;
+using WorkflowForge.Exceptions;
 using WorkflowForge.Options.Middleware;
 
 namespace WorkflowForge.Middleware
@@ -79,7 +80,7 @@ namespace WorkflowForge.Middleware
 
                 return result;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
                 var elapsed = Stopwatch.GetTimestamp() - startTimestamp;
                 var elapsedMs = (long)((elapsed * 1000.0) / Stopwatch.Frequency);
@@ -89,7 +90,10 @@ namespace WorkflowForge.Middleware
                 if (_options.IncludeDetailedTimings)
                 {
                     foundry.Properties[FoundryPropertyKeys.TimingStartTime] = startTime;
-                    foundry.Properties[FoundryPropertyKeys.TimingFailed] = true;
+                    if (ex is not WorkflowPausedException)
+                    {
+                        foundry.Properties[FoundryPropertyKeys.TimingFailed] = true;
+                    }
                 }
 
                 throw;

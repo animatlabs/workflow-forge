@@ -69,13 +69,14 @@ namespace WorkflowForge.Extensions.Resilience.Polly.Options
 
             AddRetryMaxAttemptsErrorIfInvalid(errors);
             AddRetryBaseDelayErrorIfInvalid(errors);
+            AddRetryMaxDelayErrorIfInvalid(errors);
         }
 
         private void AddRetryMaxAttemptsErrorIfInvalid(IList<string> errors)
         {
-            if (Retry.MaxRetryAttempts >= 0 && Retry.MaxRetryAttempts <= 100)
+            if (Retry.MaxRetryAttempts >= 1 && Retry.MaxRetryAttempts <= 100)
                 return;
-            errors.Add($"{SectionName}:Retry:MaxRetryAttempts must be between 0 and 100 (current value: {Retry.MaxRetryAttempts})");
+            errors.Add($"{SectionName}:Retry:MaxRetryAttempts must be between 1 and 100 (current value: {Retry.MaxRetryAttempts}). Disable retry with IsEnabled=false instead of 0.");
         }
 
         private void AddRetryBaseDelayErrorIfInvalid(IList<string> errors)
@@ -85,6 +86,13 @@ namespace WorkflowForge.Extensions.Resilience.Polly.Options
             errors.Add($"{SectionName}:Retry:BaseDelay must be between 0 and 10 minutes (current value: {Retry.BaseDelay})");
         }
 
+        private void AddRetryMaxDelayErrorIfInvalid(IList<string> errors)
+        {
+            if (Retry.MaxDelay is null || Retry.MaxDelay >= Retry.BaseDelay)
+                return;
+            errors.Add($"{SectionName}:Retry:MaxDelay must be greater than or equal to BaseDelay (current value: {Retry.MaxDelay})");
+        }
+
         private void ValidateCircuitBreaker(IList<string> errors)
         {
             if (!CircuitBreaker.IsEnabled)
@@ -92,6 +100,7 @@ namespace WorkflowForge.Extensions.Resilience.Polly.Options
 
             AddCircuitBreakerFailureThresholdErrorIfInvalid(errors);
             AddCircuitBreakerBreakDurationErrorIfInvalid(errors);
+            AddCircuitBreakerSamplingDurationErrorIfInvalid(errors);
         }
 
         private void AddCircuitBreakerFailureThresholdErrorIfInvalid(IList<string> errors)
@@ -103,9 +112,16 @@ namespace WorkflowForge.Extensions.Resilience.Polly.Options
 
         private void AddCircuitBreakerBreakDurationErrorIfInvalid(IList<string> errors)
         {
-            if (CircuitBreaker.BreakDuration >= TimeSpan.Zero && CircuitBreaker.BreakDuration <= TimeSpan.FromHours(1))
+            if (CircuitBreaker.BreakDuration >= TimeSpan.FromMilliseconds(500) && CircuitBreaker.BreakDuration <= TimeSpan.FromHours(24))
                 return;
-            errors.Add($"{SectionName}:CircuitBreaker:BreakDuration must be between 0 and 1 hour (current value: {CircuitBreaker.BreakDuration})");
+            errors.Add($"{SectionName}:CircuitBreaker:BreakDuration must be between 0.5 seconds and 24 hours (current value: {CircuitBreaker.BreakDuration})");
+        }
+
+        private void AddCircuitBreakerSamplingDurationErrorIfInvalid(IList<string> errors)
+        {
+            if (CircuitBreaker.SamplingDuration >= TimeSpan.FromMilliseconds(500) && CircuitBreaker.SamplingDuration <= TimeSpan.FromHours(24))
+                return;
+            errors.Add($"{SectionName}:CircuitBreaker:SamplingDuration must be between 0.5 seconds and 24 hours (current value: {CircuitBreaker.SamplingDuration})");
         }
 
         private void ValidateTimeout(IList<string> errors)
@@ -120,7 +136,7 @@ namespace WorkflowForge.Extensions.Resilience.Polly.Options
         {
             if (Timeout.DefaultTimeout > TimeSpan.Zero && Timeout.DefaultTimeout <= TimeSpan.FromHours(24))
                 return;
-            errors.Add($"{SectionName}:Timeout:DefaultTimeout must be between 0 and 24 hours (current value: {Timeout.DefaultTimeout})");
+            errors.Add($"{SectionName}:Timeout:DefaultTimeout must be greater than zero and at most 24 hours (current value: {Timeout.DefaultTimeout})");
         }
 
         /// <summary>
@@ -160,6 +176,12 @@ namespace WorkflowForge.Extensions.Resilience.Polly.Options
         /// <summary>Gets or sets the base delay between retries.</summary>
         public TimeSpan BaseDelay { get; set; } = TimeSpan.FromSeconds(1);
 
+        /// <summary>
+        /// Gets or sets the maximum delay between retries (a cap for exponential backoff).
+        /// When null, the computed delay is not capped.
+        /// </summary>
+        public TimeSpan? MaxDelay { get; set; }
+
         /// <summary>Gets or sets the backoff strategy (Linear, Exponential, etc.).</summary>
         public string BackoffType { get; set; } = "Exponential";
 
@@ -172,6 +194,7 @@ namespace WorkflowForge.Extensions.Resilience.Polly.Options
             IsEnabled = IsEnabled,
             MaxRetryAttempts = MaxRetryAttempts,
             BaseDelay = BaseDelay,
+            MaxDelay = MaxDelay,
             BackoffType = BackoffType,
             UseJitter = UseJitter
         };
@@ -185,7 +208,11 @@ namespace WorkflowForge.Extensions.Resilience.Polly.Options
         /// <summary>Gets or sets whether circuit breaker is enabled.</summary>
         public bool IsEnabled { get; set; } = false;
 
-        /// <summary>Gets or sets the failure threshold before breaking.</summary>
+        /// <summary>
+        /// Gets or sets the number of failures expected within the <see cref="MinimumThroughput"/>
+        /// sampling window before the circuit opens. When greater than or equal to
+        /// <see cref="MinimumThroughput"/>, the circuit opens once every call in the window has failed.
+        /// </summary>
         public int FailureThreshold { get; set; } = 5;
 
         /// <summary>Gets or sets the duration to keep the circuit open.</summary>

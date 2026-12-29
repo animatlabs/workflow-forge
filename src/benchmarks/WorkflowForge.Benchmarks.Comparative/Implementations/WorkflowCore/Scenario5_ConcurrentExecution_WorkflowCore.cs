@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using WorkflowCore.Interface;
 using WorkflowCore.Models;
+using WorkflowCore.Models.LifeCycleEvents;
 using WorkflowForge.Benchmarks.Comparative.Scenarios;
 
 namespace WorkflowForge.Benchmarks.Comparative.Implementations.WorkflowCore;
@@ -8,8 +9,10 @@ namespace WorkflowForge.Benchmarks.Comparative.Implementations.WorkflowCore;
 public class Scenario5_ConcurrentExecution_WorkflowCore : IWorkflowScenario
 {
     private readonly ScenarioParameters _parameters;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, TaskCompletionSource<bool>> _completions = new();
     private IServiceProvider _serviceProvider = null!;
     private IWorkflowHost _workflowHost = null!;
+    private ILifeCycleEventHub _eventHub = null!;
 
     public string Name => "Concurrent Execution";
     public string Description => $"Execute {_parameters.ConcurrencyLevel} concurrent workflows";
@@ -26,12 +29,24 @@ public class Scenario5_ConcurrentExecution_WorkflowCore : IWorkflowScenario
         _workflowHost = _serviceProvider.GetRequiredService<IWorkflowHost>();
         _workflowHost.RegisterWorkflow<ConcurrentWorkflow, ConcurrentData>();
         _workflowHost.Start();
+        _eventHub = _serviceProvider.GetRequiredService<ILifeCycleEventHub>();
+        _eventHub.Subscribe(OnLifecycleEvent);
         return Task.CompletedTask;
+    }
+
+    // A faulted workflow never reaches CompleteStep, so its TaskCompletionSource would never
+    // complete; the lifecycle hub is how the fault is observed and the wait released.
+    private void OnLifecycleEvent(LifeCycleEvent evt)
+    {
+        if (evt is WorkflowError error && _completions.TryGetValue(error.WorkflowInstanceId, out var faultedSource))
+        {
+            faultedSource.TrySetException(new InvalidOperationException(error.Message));
+        }
     }
 
     public async Task<ScenarioResult> ExecuteAsync()
     {
-        var workflowIds = new List<string>();
+        _completions.Clear();
         var dataList = new List<ConcurrentData>();
         var completionTasks = new List<Task>();
 
@@ -41,21 +56,34 @@ public class Scenario5_ConcurrentExecution_WorkflowCore : IWorkflowScenario
             var data = new ConcurrentData { CompletionSource = completionSource };
             dataList.Add(data);
             completionTasks.Add(completionSource.Task);
-            var id = await _workflowHost.StartWorkflow("Concurrent", data);
-            workflowIds.Add(id);
+            var workflowId = await _workflowHost.StartWorkflow("Concurrent", data);
+            _completions[workflowId] = completionSource;
         }
 
-        // Wait for all workflows to complete or timeout
+        // Wait for all workflows to complete, fault, or hit the timeout. The delay is bound to the
+        // cancellation source so its timer is released as soon as the outcome is known, and a
+        // faulted workflow is reported instead of silently burning the full timeout window.
+        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         var allTask = Task.WhenAll(completionTasks);
-        var completedTask = await Task.WhenAny(allTask, Task.Delay(TimeSpan.FromSeconds(10)));
-        var allCompleted = completedTask == allTask;
+        var timeoutTask = Task.Delay(Timeout.InfiniteTimeSpan, timeoutCts.Token);
+        var completedTask = await Task.WhenAny(allTask, timeoutTask);
+        var timedOut = completedTask != allTask;
+        if (!timedOut)
+        {
+            timeoutCts.Cancel();
+        }
 
         var completed = dataList.Count(d => d.IsComplete);
+        var faulted = completionTasks.Count(t => t.IsFaulted);
         return new ScenarioResult
         {
-            Success = allCompleted && completed == _parameters.ConcurrencyLevel,
+            Success = !timedOut && faulted == 0 && completed == _parameters.ConcurrencyLevel,
             OperationsExecuted = completed * 10,
-            OutputData = $"{completed} workflows completed",
+            OutputData = timedOut
+                ? $"Timed out: {completed}/{_parameters.ConcurrencyLevel} workflows completed"
+                : faulted > 0
+                    ? $"{faulted} workflows faulted, {completed} workflows completed"
+                    : $"{completed} workflows completed",
             Metadata = { ["FrameworkName"] = "WorkflowCore" }
         };
     }

@@ -110,7 +110,7 @@ public class PollyRetryOperationShould : IDisposable
     }
 
     [Fact]
-    public async Task RetryOnRestoreFailure_GivenRestoreAsync()
+    public async Task DelegateOnce_GivenRestoreAsyncWithRetryPolicy()
     {
         var inner = new FakeWorkflowOperation { RestoreFailCount = 2 };
         var op = PollyRetryOperation.WithRetryPolicy(
@@ -119,10 +119,11 @@ public class PollyRetryOperationShould : IDisposable
             baseDelay: TimeSpan.FromMilliseconds(10),
             maxDelay: TimeSpan.FromMilliseconds(50));
 
-        await op.RestoreAsync("data", _foundry, CancellationToken.None);
+        // Compensation must run exactly once; retrying a non-idempotent restore is unsafe.
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => op.RestoreAsync("data", _foundry, CancellationToken.None));
 
-        Assert.True(inner.RestoreAsyncCalled);
-        Assert.Equal(3, inner.RestoreAsyncCallCount);
+        Assert.Equal(1, inner.RestoreAsyncCallCount);
     }
 
     [Fact]
@@ -370,6 +371,49 @@ public class PollyRetryOperationShould : IDisposable
     }
 
     [Fact]
+    public async Task BypassOpenCircuit_GivenRestoreAsyncWithBrokenCircuit()
+    {
+        var inner = new FakeWorkflowOperation { FailCount = 100 };
+        var op = PollyRetryOperation.WithCircuitBreakerPolicy(
+            inner,
+            failureThreshold: 2,
+            durationOfBreak: TimeSpan.FromSeconds(5));
+
+        // Open the circuit through the forward path.
+        for (int i = 0; i < 2; i++)
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                op.ForgeAsync(null, _foundry, CancellationToken.None));
+        }
+
+        // Compensation bypasses the circuit: an open breaker must not block a refund.
+        await op.RestoreAsync("data", _foundry, CancellationToken.None);
+
+        Assert.True(inner.RestoreAsyncCalled);
+        Assert.Equal(1, inner.RestoreAsyncCallCount);
+    }
+
+    [Fact]
+    public async Task BypassTimeoutPolicy_GivenRestoreAsyncWithLongRestore()
+    {
+        var inner = new FakeWorkflowOperationWithDelay(TimeSpan.FromMilliseconds(50))
+        {
+            RestoreDelay = TimeSpan.FromMilliseconds(200)
+        };
+        var settings = new PollyMiddlewareOptions
+        {
+            Retry = { IsEnabled = false },
+            CircuitBreaker = { IsEnabled = false },
+            Timeout = { IsEnabled = true, DefaultTimeout = TimeSpan.FromMilliseconds(50) }
+        };
+
+        var op = PollyRetryOperation.WithComprehensivePolicy(inner, settings);
+
+        // The 50ms timeout policy would reject this 200ms restore if it were applied.
+        await op.RestoreAsync("data", _foundry, CancellationToken.None);
+    }
+
+    [Fact]
     public async Task ThrowOnRestoreFailure_GivenRestoreAsyncExhaustsRetries()
     {
         var inner = new FakeWorkflowOperation { RestoreFailCount = 100 };
@@ -563,6 +607,8 @@ public class PollyRetryOperationShould : IDisposable
             _delay = delay;
         }
 
+        public TimeSpan RestoreDelay { get; set; }
+
         public Guid Id { get; } = Guid.NewGuid();
         public string Name => "DelayedOperation";
 
@@ -572,9 +618,10 @@ public class PollyRetryOperationShould : IDisposable
             return "done";
         }
 
-        public Task RestoreAsync(object? outputData, IWorkflowFoundry foundry, CancellationToken cancellationToken = default)
+        public async Task RestoreAsync(object? outputData, IWorkflowFoundry foundry, CancellationToken cancellationToken = default)
         {
-            return Task.CompletedTask;
+            if (RestoreDelay > TimeSpan.Zero)
+                await Task.Delay(RestoreDelay, cancellationToken);
         }
 
         public void Dispose()

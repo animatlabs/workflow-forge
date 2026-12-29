@@ -6,22 +6,34 @@ labels: bug
 assignees: ''
 ---
 
-## Description
+## Summary
 
 <!-- Clear description of the bug -->
 
-## Steps to Reproduce
+## Affected components
+
+<!-- e.g. Core, Extensions.Persistence, Extensions.Resilience.Polly, sample name -->
+
+## Reproduction
+
+<!-- Steps to reproduce, plus the smallest code that shows it -->
 
 1. 
 2. 
 3. 
 
-## Expected Behavior
+```csharp
+// minimal repro
+```
 
-## Actual Behavior
+## Expected behavior
 
-## Environment
+## Actual behavior
 
-- WorkflowForge version:
-- .NET version:
-- OS:
+## Tests
+
+<!-- How we'll know it's fixed: the test case or assertion that should pass -->
+
+## Release / notes
+
+<!-- Version affected, and anything worth carrying into the release notes -->

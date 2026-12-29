@@ -98,7 +98,7 @@ public class PerformanceMonitoringSample : ISample
         {
             Console.WriteLine($"   Total operations: {stats.TotalOperations}");
             Console.WriteLine($"   Average duration: {stats.AverageDuration.TotalMilliseconds:F2}ms");
-            Console.WriteLine($"   Total memory allocated: {stats.TotalMemoryAllocated / (1024 * 1024):F2} MB");
+            Console.WriteLine($"   Total memory allocated: {stats.TotalMemoryAllocated / (1024.0 * 1024.0):F2} MB");
         }
     }
 

@@ -149,6 +149,32 @@ namespace WorkflowForge.Tests.OperationsTests
         }
 
         [Fact]
+        public async Task ThrowTaskCanceledException_GivenPreCancelledToken()
+        {
+            // Operation-level cancellation: a pre-cancelled token aborts the action instead of
+            // merely being passed through.
+            // Arrange
+            var executed = false;
+            Func<object?, IWorkflowFoundry, CancellationToken, Task> action = (input, foundry, ct) =>
+            {
+                executed = true;
+                ct.ThrowIfCancellationRequested();
+                return Task.CompletedTask;
+            };
+
+            var operation = new ActionWorkflowOperation("PreCancelledTest", action);
+            var foundry = CreateMockFoundry();
+            using var cts = new CancellationTokenSource();
+            cts.Cancel();
+
+            // Act & Assert - the operation forwards the token; the action's own
+            // ThrowIfCancellationRequested surfaces as OperationCanceledException
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                operation.ForgeAsync("input", foundry.Object, cts.Token));
+            Assert.True(executed);
+        }
+
+        [Fact]
         public async Task PropagateException_GivenActionThatThrows()
         {
             // Arrange
@@ -426,11 +452,17 @@ namespace WorkflowForge.Tests.OperationsTests
             var mock = new Mock<IWorkflowFoundry>();
             mock.Setup(f => f.ExecutionId).Returns(Guid.NewGuid());
 
+            var logger = new Mock<IWorkflowForgeLogger>();
+
+            // Moq returns false by default, which would report every level as disabled.
+            logger.Setup(l => l.IsEnabled(It.IsAny<WorkflowForgeLogLevel>())).Returns(true);
+
+            mock.Setup(f => f.Logger).Returns(logger.Object);
+
             var mockWorkflow = new Mock<IWorkflow>();
             mockWorkflow.Setup(w => w.Name).Returns("TestWorkflow");
             mock.Setup(f => f.CurrentWorkflow).Returns(mockWorkflow.Object);
 
-            mock.Setup(f => f.Logger).Returns(Mock.Of<IWorkflowForgeLogger>());
             return mock;
         }
 

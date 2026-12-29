@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using WorkflowForge.Abstractions;
 using WorkflowForge.Constants;
+using WorkflowForge.Exceptions;
 using WorkflowForge.Events;
 using WorkflowForge.Extensions;
 using WorkflowForge.Loggers;
@@ -278,6 +279,12 @@ namespace WorkflowForge
 
             _isFrozen = true;
 
+            // A foundry can run more than once. Progress from an earlier run must not make
+            // compensation undo steps that this run never completed, and the properties copy of
+            // that progress must not outlive the run that wrote it.
+            Volatile.Write(ref _lastCompletedIndex, -1);
+            ClearProgressProperties();
+
             try
             {
                 IWorkflowOperation[] operationsSnapshot;
@@ -327,23 +334,24 @@ namespace WorkflowForge
             CancellationToken cancellationToken)
         {
             var operationStartTime = _timeProvider.UtcNow;
+            var operationInput = inputData;
 
             try
             {
-                InvokeOperationStarted(operation);
+                InvokeOperationStarted(operation, operationInput);
                 SetCurrentOperationIndex(index);
 
-                var result = await ExecuteOperationWithMiddleware(operation, inputData, cancellationToken).ConfigureAwait(false);
-                inputData = ApplyOutputChaining(inputData, result);
+                var result = await ExecuteOperationWithMiddleware(operation, operationInput, cancellationToken).ConfigureAwait(false);
+                inputData = ApplyOutputChaining(operationInput, result);
 
                 ApplyOperationSuccessProperties(operation, index, result);
-                InvokeOperationCompleted(operation, result, operationStartTime);
+                InvokeOperationCompleted(operation, operationInput, result, operationStartTime);
 
                 return inputData;
             }
             catch (Exception ex)
             {
-                return await HandleOperationFailureAsync(operation, index, inputData, ex, operationStartTime, errors).ConfigureAwait(false);
+                return await HandleOperationFailureAsync(operation, index, operationInput, ex, operationStartTime, errors).ConfigureAwait(false);
             }
         }
 
@@ -380,11 +388,52 @@ namespace WorkflowForge
             Properties[FoundryPropertyKeys.LastCompletedId] = operationId;
         }
 
-        private void InvokeOperationStarted(IWorkflowOperation operation)
+        /// <summary>
+        /// Removes the progress, error and timeout keys a previous run of this foundry may have
+        /// left behind, so a later run cannot inherit another run's completion, failure or error
+        /// state. Operation output keys are deliberately kept: the persistence extension restores
+        /// resume data into <see cref="Properties"/> and reads it back per operation. The
+        /// <c>Workflow.Timeout</c> override is also kept: it is configuration, not run result.
+        /// </summary>
+        private void ClearProgressProperties()
+        {
+            Properties.TryRemove(FoundryPropertyKeys.LastCompletedIndex, out _);
+            Properties.TryRemove(FoundryPropertyKeys.LastCompletedName, out _);
+            Properties.TryRemove(FoundryPropertyKeys.LastCompletedId, out _);
+            Properties.TryRemove(FoundryPropertyKeys.LastFailedIndex, out _);
+            Properties.TryRemove(FoundryPropertyKeys.LastFailedName, out _);
+            Properties.TryRemove(FoundryPropertyKeys.LastFailedId, out _);
+            Properties.TryRemove(FoundryPropertyKeys.CurrentOperationIndex, out _);
+
+            Properties.TryRemove(FoundryPropertyKeys.ErrorMessage, out _);
+            Properties.TryRemove(FoundryPropertyKeys.ErrorType, out _);
+            Properties.TryRemove(FoundryPropertyKeys.ErrorException, out _);
+            Properties.TryRemove(FoundryPropertyKeys.ErrorTimestamp, out _);
+            Properties.TryRemove(FoundryPropertyKeys.ErrorStackTrace, out _);
+
+            Properties.TryRemove(FoundryPropertyKeys.WorkflowTimedOut, out _);
+            Properties.TryRemove(FoundryPropertyKeys.WorkflowTimeoutDuration, out _);
+            Properties.TryRemove(FoundryPropertyKeys.WorkflowTimeoutCancellationToken, out _);
+            Properties.TryRemove(FoundryPropertyKeys.OperationTimedOut, out _);
+            Properties.TryRemove(FoundryPropertyKeys.OperationTimeoutDuration, out _);
+
+            // Per-operation timeout keys are formatted ("Operation.{i}:{name}.Timeout"), so sweep
+            // them by shape. Output keys share the "Operation." prefix but end with ".Output".
+            var timeoutKeys = Properties.Keys
+                .Where(key => key.StartsWith("Operation.", StringComparison.Ordinal)
+                    && key.EndsWith(".Timeout", StringComparison.Ordinal))
+                .ToArray();
+            foreach (var key in timeoutKeys)
+            {
+                Properties.TryRemove(key, out _);
+            }
+        }
+
+        private void InvokeOperationStarted(IWorkflowOperation operation, object? inputData)
         {
             try
             {
-                OperationStarted?.Invoke(this, new OperationStartedEventArgs(operation, this, null));
+                OperationStarted?.Invoke(this, new OperationStartedEventArgs(operation, this, inputData));
             }
             catch (Exception ex)
             {
@@ -392,13 +441,13 @@ namespace WorkflowForge
             }
         }
 
-        private void InvokeOperationCompleted(IWorkflowOperation operation, object? result, DateTimeOffset operationStartTime)
+        private void InvokeOperationCompleted(IWorkflowOperation operation, object? inputData, object? result, DateTimeOffset operationStartTime)
         {
             var operationDuration = _timeProvider.UtcNow - operationStartTime;
             try
             {
                 OperationCompleted?.Invoke(this, new OperationCompletedEventArgs(
-                    operation, this, null, result,
+                    operation, this, inputData, result,
                     TimeSpan.FromMilliseconds(operationDuration.TotalMilliseconds)));
             }
             catch (Exception ex)
@@ -415,6 +464,13 @@ namespace WorkflowForge
             DateTimeOffset operationStartTime,
             List<Exception>? errors)
         {
+            if (ex is WorkflowPausedException or OperationCanceledException)
+            {
+                // A pause and a cancellation are control flow, not operation failures, so they
+                // are not recorded in failure tracking and do not fire OperationFailed.
+                return Task.FromException<object?>(ex);
+            }
+
             Properties[FoundryPropertyKeys.LastFailedIndex] = index;
             Properties[FoundryPropertyKeys.LastFailedName] = operation.Name;
             Properties[FoundryPropertyKeys.LastFailedId] = operation.Id;
@@ -423,7 +479,7 @@ namespace WorkflowForge
             try
             {
                 OperationFailed?.Invoke(this, new OperationFailedEventArgs(
-                    operation, this, null, ex,
+                    operation, this, inputData, ex,
                     TimeSpan.FromMilliseconds(operationDuration.TotalMilliseconds)));
             }
             catch (Exception handlerEx)
@@ -433,18 +489,14 @@ namespace WorkflowForge
                 Logger.LogError(Logger.CreateErrorProperties(handlerEx, "OperationFailed"), handlerEx, "OperationFailed event handler error");
             }
 
-            if (ex is OperationCanceledException)
-            {
-                throw ex;
-            }
-
             if (errors != null)
             {
                 errors.Add(ex);
                 return Task.FromResult(inputData);
             }
 
-            throw ex;
+            // Awaiting a faulted task keeps the original stack trace; "throw ex" would reset it.
+            return Task.FromException<object?>(ex);
         }
 
         /// <summary>

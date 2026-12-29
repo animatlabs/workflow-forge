@@ -35,7 +35,7 @@ namespace WorkflowForge
         /// <param name="serviceProvider">Optional service provider for dependency injection. Can be null for standalone usage.</param>
         /// <returns>A new workflow builder instance ready for configuration.</returns>
         /// <exception cref="ArgumentException">Thrown when workflowName is provided but is empty or whitespace.</exception>
-        /// <exception cref="InvalidOperationException">Thrown when the builder cannot be created due to system constraints.</exception>
+        /// <exception cref="WorkflowForgeException">Thrown when the builder cannot be created due to system constraints.</exception>
         /// <example>
         /// <code>
         /// // Without name (set later)
@@ -71,7 +71,8 @@ namespace WorkflowForge
         /// <summary>
         /// Creates a foundry for workflow execution.
         /// </summary>
-        /// <param name="workflowName">The name of the workflow.</param>
+        /// <param name="workflowName">The name of the workflow. Validated but currently unused:
+        /// the foundry has no workflow-name state, so nothing consumes this value.</param>
         /// <param name="logger">Optional logger for the foundry. If null, a null logger will be used.</param>
         /// <param name="initialProperties">Optional initial properties for the foundry. If null, an empty dictionary will be created.</param>
         /// <param name="options">Optional execution options for the foundry.</param>
@@ -119,7 +120,8 @@ namespace WorkflowForge
         /// <param name="serviceProvider">Optional service provider for dependency injection.</param>
         /// <param name="options">Optional WorkflowForge configuration options.</param>
         /// <returns>A new workflow smith instance ready for workflow execution.</returns>
-        /// <exception cref="InvalidOperationException">Thrown when the smith cannot be created due to system constraints.</exception>
+        /// <exception cref="ArgumentException">Thrown when options are invalid.</exception>
+        /// <exception cref="WorkflowForgeException">Thrown when the smith cannot be created due to system constraints.</exception>
         /// <example>
         /// <code>
         /// // Simple smith
@@ -148,7 +150,9 @@ namespace WorkflowForge
             {
                 return new WorkflowSmith(logger ?? NullLogger.Instance, serviceProvider, options);
             }
-            catch (Exception ex) when (ex is not OutOfMemoryException
+            // Invalid options surface as ArgumentException with their original message, matching CreateWorkflow.
+            catch (Exception ex) when (ex is not ArgumentException
+                                       && ex is not OutOfMemoryException
                                        && ex is not StackOverflowException
                                        && ex is not System.Threading.ThreadAbortException)
             {

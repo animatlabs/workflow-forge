@@ -1,28 +1,18 @@
 using System;
-#if !NET48
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
-// Not available in-box on .NET Framework; this test only runs on net8.0/net10.0.
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Xml.Linq;
-#endif
 
 namespace WorkflowForge.Packaging.Smoke.Tests;
 
-#if NET48
-public class PackageClosureShould
-{
-    [Fact(Skip = "Closure verification runs on net8.0/net10.0 (build-linux); net48 is listed only for the solution net48 test graph.")]
-    public void SkippedOnNetFramework()
-    {
-    }
-}
-#else
 /// <summary>
 /// Verifies that every assembly a packed library references externally is either merged into it by
 /// ILRepack or declared as a NuGet dependency for that target framework, so a consumer restoring
@@ -32,21 +22,31 @@ public class PackageClosureShould
 public class PackageClosureShould
 {
     /// <summary>Assemblies supplied by the platform, which never need a NuGet dependency.</summary>
-    private static readonly string[] PlatformAssemblyPrefixes =
+    private static readonly string[] PlatformAssemblyNames =
     {
         "System",
         "mscorlib",
         "netstandard",
         "Microsoft.CSharp",
         "Microsoft.VisualBasic",
-        "Microsoft.Win32",
         "WindowsBase",
+    };
+
+    /// <summary>
+    /// Platform assembly name prefixes. Deliberately excludes the broad "System" prefix so a
+    /// missing package reference for a System.* NuGet assembly (for example System.Text.Json)
+    /// cannot be mistaken for a platform assembly.
+    /// </summary>
+    private static readonly string[] PlatformAssemblyPrefixes =
+    {
+        "Microsoft.Win32",
     };
 
     [Fact]
     public async Task DeclareOrMergeEveryExternalReference_GivenPackedPackages()
     {
         var repoRoot = FindRepoRoot();
+        PackagingTestEnvironment.AssertReleaseOutputsBuilt(repoRoot);
         var outputDirectory = Path.Combine(
             Path.GetTempPath(),
             "WorkflowForge.PackageClosure",
@@ -79,11 +79,13 @@ public class PackageClosureShould
                     .ToHashSet(StringComparer.OrdinalIgnoreCase);
             }
 
+            var availableByPackage = ReadAvailableAssembliesByPackage(repoRoot);
+
             var violations = new List<string>();
             foreach (var package in packages)
             {
-                violations.AddRange(FindUndeclaredReferences(package, ownPackages));
-                violations.AddRange(FindNoticeViolations(package));
+                violations.AddRange(FindUndeclaredReferences(package, ownPackages, availableByPackage));
+                violations.AddRange(FindNoticeViolations(package, repoRoot));
             }
 
             Assert.True(
@@ -101,13 +103,16 @@ public class PackageClosureShould
 
     private static IEnumerable<string> FindUndeclaredReferences(
         string packagePath,
-        IReadOnlyDictionary<string, HashSet<string>> ownPackages)
+        IReadOnlyDictionary<string, HashSet<string>> ownPackages,
+        IReadOnlyDictionary<string, Dictionary<string, HashSet<string>>> availableByPackage)
     {
         using var archive = ZipFile.OpenRead(packagePath);
         var packageId = Path.GetFileName(packagePath);
 
         var nuspecEntry = archive.Entries.Single(e => e.FullName.EndsWith(".nuspec", StringComparison.OrdinalIgnoreCase));
+        var packageKey = Path.GetFileNameWithoutExtension(nuspecEntry.FullName);
         var declared = ReadDeclaredDependencies(nuspecEntry);
+        var hasAvailable = availableByPackage.TryGetValue(packageKey, out var availableForPackage);
 
         foreach (var entry in archive.Entries)
         {
@@ -123,10 +128,16 @@ public class PackageClosureShould
                 : declared.Values.SelectMany(v => v).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             frameworkDependencies = ExpandThroughOwnPackages(frameworkDependencies, ownPackages);
+            var transitivelyAvailable = hasAvailable
+                && availableForPackage!.TryGetValue(targetFramework, out var available)
+                ? available
+                : null;
 
             foreach (var reference in ReadAssemblyReferences(entry))
             {
-                if (IsPlatformAssembly(reference) || frameworkDependencies.Contains(reference))
+                if (IsPlatformAssembly(reference)
+                    || frameworkDependencies.Contains(reference)
+                    || (transitivelyAvailable?.Contains(reference) ?? false))
                 {
                     continue;
                 }
@@ -136,6 +147,56 @@ public class PackageClosureShould
                     + $"Declared: [{string.Join(", ", frameworkDependencies.OrderBy(d => d, StringComparer.Ordinal))}]";
             }
         }
+    }
+
+    /// <summary>
+    /// Reads each packed project's restored dependency closure from obj/project.assets.json,
+    /// keyed by package id and target framework. This is NuGet's own resolution, so references
+    /// satisfied transitively (for example System.Threading.Channels pulling
+    /// System.Threading.Tasks.Extensions) count as available without hiding a genuinely
+    /// undeclared package.
+    /// </summary>
+    private static Dictionary<string, Dictionary<string, HashSet<string>>> ReadAvailableAssembliesByPackage(
+        string repoRoot)
+    {
+        var result = new Dictionary<string, Dictionary<string, HashSet<string>>>(
+            StringComparer.OrdinalIgnoreCase);
+        var sourceRoot = Path.Combine(repoRoot, "src");
+
+        foreach (var project in Directory.EnumerateFiles(sourceRoot, "*.csproj", SearchOption.AllDirectories))
+        {
+            var assetsPath = Path.Combine(Path.GetDirectoryName(project)!, "obj", "project.assets.json");
+            if (!File.Exists(assetsPath))
+            {
+                continue;
+            }
+
+            using var document = JsonDocument.Parse(File.ReadAllText(assetsPath));
+            if (!document.RootElement.TryGetProperty("targets", out var targets))
+            {
+                continue;
+            }
+
+            var byFramework = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var target in targets.EnumerateObject())
+            {
+                var framework = target.Name.Split('/')[0];
+                if (!byFramework.TryGetValue(framework, out var libraries))
+                {
+                    libraries = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    byFramework[framework] = libraries;
+                }
+
+                foreach (var library in target.Value.EnumerateObject())
+                {
+                    libraries.Add(library.Name.Split('/')[0]);
+                }
+            }
+
+            result[Path.GetFileNameWithoutExtension(project)] = byFramework;
+        }
+
+        return result;
     }
 
     /// <summary>
@@ -149,10 +210,23 @@ public class PackageClosureShould
     };
 
     /// <summary>
+    /// Maps each merged library to the <c>src/Directory.Packages.props</c> pin that controls the
+    /// version actually merged in. Polly.Core has no pin of its own: Polly 8.x always references
+    /// the same-version Polly.Core, so its version is read from the Polly pin.
+    /// </summary>
+    private static readonly Dictionary<string, string> MergedLibraryVersionPins = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Polly"] = "Polly",
+        ["Polly.Core"] = "Polly",
+        ["Serilog"] = "Serilog",
+        ["Serilog.Sinks.Console"] = "Serilog.Sinks.Console",
+    };
+
+    /// <summary>
     /// Asserts that a package carries a third-party notice when — and only when — it merges
     /// something, and that the notice names every library actually merged into it.
     /// </summary>
-    private static IEnumerable<string> FindNoticeViolations(string packagePath)
+    private static IEnumerable<string> FindNoticeViolations(string packagePath, string repoRoot)
     {
         using var archive = ZipFile.OpenRead(packagePath);
         var nuspecEntry = archive.Entries.Single(e => e.FullName.EndsWith(".nuspec", StringComparison.OrdinalIgnoreCase));
@@ -185,6 +259,52 @@ public class PackageClosureShould
         {
             yield return violation;
         }
+
+        // The notice must name the version actually merged, so a dependency bump that silently
+        // outdates the notice fails here instead of shipping stale attribution.
+        var noticeVersions = ReadNoticeVersions(notice);
+        var pinnedVersions = ReadPinnedPackageVersions(repoRoot);
+        foreach (var library in mergedLibraries)
+        {
+            if (!MergedLibraryVersionPins.TryGetValue(library, out var pin)
+                || !pinnedVersions.TryGetValue(pin, out var expectedVersion))
+            {
+                continue;
+            }
+
+            if (!noticeVersions.TryGetValue(library, out var noticeVersion))
+            {
+                yield return $"  {packageId} THIRD-PARTY-NOTICES.txt does not state a version for '{library}'.";
+            }
+            else if (!noticeVersion.Equals(expectedVersion, StringComparison.Ordinal))
+            {
+                yield return $"  {packageId} THIRD-PARTY-NOTICES.txt names '{library} {noticeVersion}', "
+                    + $"but the build merges {expectedVersion} (pin '{pin}' in src/Directory.Packages.props).";
+            }
+        }
+    }
+
+    /// <summary>Extracts "Library Version" pairs from a third-party notice's summary lines.</summary>
+    private static Dictionary<string, string> ReadNoticeVersions(string notice)
+    {
+        var matches = Regex.Matches(notice, @"^(\S+) (\d+(?:\.\d+)+)", RegexOptions.Multiline);
+        return matches
+            .Where(m => m.Success)
+            .GroupBy(m => m.Groups[1].Value, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().Groups[2].Value, StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Reads the central package version pins from src/Directory.Packages.props.</summary>
+    private static Dictionary<string, string> ReadPinnedPackageVersions(string repoRoot)
+    {
+        var propsPath = Path.Combine(repoRoot, "src", "Directory.Packages.props");
+        var document = XDocument.Load(propsPath);
+        XNamespace ns = document.Root?.Name.Namespace ?? XNamespace.None;
+
+        return document.Descendants(ns + "PackageVersion")
+            .Select(element => (Id: (string?)element.Attribute("Include"), Version: (string?)element.Attribute("Version")))
+            .Where(pair => !string.IsNullOrEmpty(pair.Id) && !string.IsNullOrEmpty(pair.Version))
+            .ToDictionary(pair => pair.Id!, pair => pair.Version!, StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -281,7 +401,8 @@ public class PackageClosureShould
     }
 
     private static bool IsPlatformAssembly(string name) =>
-        PlatformAssemblyPrefixes.Any(prefix =>
+        PlatformAssemblyNames.Contains(name, StringComparer.Ordinal)
+        || PlatformAssemblyPrefixes.Any(prefix =>
             name.Equals(prefix, StringComparison.Ordinal)
             || name.StartsWith(prefix + ".", StringComparison.Ordinal));
 
@@ -297,12 +418,19 @@ public class PackageClosureShould
             UseShellExecute = false,
         };
 
+        // Reused build processes outlive this command and keep its output open, which stalls the reads below.
+        startInfo.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+        startInfo.Environment["DOTNET_CLI_USE_MSBUILD_SERVER"] = "0";
+        startInfo.Environment["UseSharedCompilation"] = "false";
+
         using var process = System.Diagnostics.Process.Start(startInfo)
             ?? throw new InvalidOperationException("Failed to start dotnet process.");
 
-        var standardOutput = await process.StandardOutput.ReadToEndAsync();
-        var standardError = await process.StandardError.ReadToEndAsync();
+        var outputTask = process.StandardOutput.ReadToEndAsync();
+        var errorTask = process.StandardError.ReadToEndAsync();
         await process.WaitForExitAsync();
+        var standardOutput = await outputTask;
+        var standardError = await errorTask;
 
         if (process.ExitCode != 0)
         {
@@ -346,7 +474,7 @@ public class PackageClosureShould
         }
         catch (UnauthorizedAccessException)
         {
+            // Best effort: a stray temp directory must not fail the run.
         }
     }
 }
-#endif

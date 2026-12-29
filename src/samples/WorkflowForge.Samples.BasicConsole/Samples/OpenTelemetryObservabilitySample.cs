@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using WorkflowForge.Abstractions;
 using WorkflowForge.Extensions;
 using WorkflowForge.Extensions.Observability.OpenTelemetry;
@@ -55,6 +56,8 @@ public class OpenTelemetryObservabilitySample : ISample
             .WithOperation(new InventoryCheckOperation())
             .WithOperation(new OrderCompletionOperation());
 
+        foundry.Properties["workflow_stopwatch"] = Stopwatch.StartNew();
+
         try
         {
             Console.WriteLine("Executing workflow with basic observability...");
@@ -63,6 +66,7 @@ public class OpenTelemetryObservabilitySample : ISample
         catch (Exception ex)
         {
             Console.WriteLine($"[ERROR] Basic observability workflow failed: {ex.Message}");
+            throw;
         }
     }
 
@@ -96,6 +100,8 @@ public class OpenTelemetryObservabilitySample : ISample
             .WithOperation(new InventoryCheckOperation())
             .WithOperation(new OrderCompletionOperation());
 
+        foundry.Properties["workflow_stopwatch"] = Stopwatch.StartNew();
+
         try
         {
             Console.WriteLine("Executing workflow with advanced observability...");
@@ -104,6 +110,7 @@ public class OpenTelemetryObservabilitySample : ISample
         catch (Exception ex)
         {
             Console.WriteLine($"[ERROR] Advanced observability workflow failed: {ex.Message}");
+            throw;
         }
     }
 
@@ -137,6 +144,8 @@ public class OpenTelemetryObservabilitySample : ISample
             .WithOperation(new InventoryCheckOperation())
             .WithOperation(new OrderCompletionOperation());
 
+        foundry.Properties["workflow_stopwatch"] = Stopwatch.StartNew();
+
         try
         {
             Console.WriteLine("Executing workflow with performance monitoring...");
@@ -145,6 +154,7 @@ public class OpenTelemetryObservabilitySample : ISample
         catch (Exception ex)
         {
             Console.WriteLine($"[ERROR] Performance monitoring workflow failed: {ex.Message}");
+            throw;
         }
     }
 }
@@ -384,6 +394,9 @@ public class OrderCompletionOperation : WorkflowOperationBase
         var inventoryData = inputData as dynamic;
         var scenario = foundry.Properties["scenario"] as string ?? "unknown";
         var telemetryService = foundry.GetOpenTelemetryService();
+        var workflowStopwatch = foundry.Properties.TryGetValue("workflow_stopwatch", out var stopwatchObj)
+            ? stopwatchObj as Stopwatch
+            : null;
 
         using var activity = telemetryService?.StartActivity("order.completion");
         activity?.SetTag("scenario", scenario);
@@ -401,7 +414,7 @@ public class OrderCompletionOperation : WorkflowOperationBase
             Status = "Completed",
             CompletionTime = 150,
             Scenario = scenario,
-            TotalWorkflowDuration = DateTime.UtcNow.Subtract(DateTime.UtcNow.AddMilliseconds(-1000)).TotalMilliseconds,
+            TotalWorkflowDuration = workflowStopwatch?.Elapsed.TotalMilliseconds ?? 0,
             Timestamp = DateTime.UtcNow
         };
 

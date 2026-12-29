@@ -1,6 +1,6 @@
 ---
 title: Extension System
-description: 13 NuGet packages for logging, resilience, observability, persistence, validation, and testing with zero version conflicts.
+description: 16 NuGet packages for logging, resilience, observability, persistence, instances, validation, and testing with one shared version.
 ---
 
 # WorkflowForge Extension System
@@ -24,6 +24,8 @@ The core stays small. Optional packages add logging, resilience, observability, 
   - [Resilience Extensions](#resilience-extensions)
   - [Observability Extensions](#observability-extensions)
   - [Persistence Extensions](#persistence-extensions)
+  - [Provider Authoring](#provider-authoring)
+  - [Relational and SQLite Persistence Providers](#relational-and-sqlite-persistence-providers)
   - [Validation Extension](#validation-extension)
   - [Audit Extension](#audit-extension)
 - [Extension Configuration Patterns](#extension-configuration-patterns)
@@ -70,6 +72,8 @@ WorkflowForge Packages
 │   ├── Basic Patterns
 │   └── Polly Integration
 ├── Persistence (BYO storage)
+│   ├── Relational provider base
+│   ├── SQLite provider
 │   └── Recovery Extensions
 ├── Validation
 │   └── DataAnnotations Integration
@@ -180,6 +184,7 @@ services.AddWorkflowForge(options =>
     options.FailFastCompensation = false;
     options.ThrowOnCompensationError = true;
 });
+services.AddWorkflowSmith();
 
 // Inject IWorkflowSmith in your services
 public class OrderService
@@ -463,10 +468,128 @@ await smith.ForgeWithRecoveryAsync(
     new RecoveryMiddlewareOptions { MaxRetryAttempts = 3, UseExponentialBackoff = true });
 ```
 
+**Compensation checkpointing (2.3.0):**
+
+When a workflow fails after partial progress, the smith may run compensation (`RestoreAsync`). If you use persistence, enable a **post-compensation checkpoint** so recovery does not skip steps that were undone:
+
+```csharp
+var smith = WorkflowForge.CreateSmith();
+smith.EnableCompensationCheckpointing(provider);
+await smith.ForgeAsync(workflow, foundry);
+```
+
+`ForgeWithRecoveryAsync` enables this automatically for the supplied provider. Checkpoint save runs synchronously before `ForgeAsync` returns so the latest snapshot is visible to recovery. See [At-least-once execution](../core/at-least-once-execution.md).
+
 **See Also:**
 - Sample 18: Persistence (BYO Storage)
 - Sample 21: Recovery Only
 - Sample 22: Recovery + Resilience
+- [Instances and signals](../architecture/instances-and-signals.md) (optional Instances extension)
+- [Authoring a persistence provider](provider-authoring.md) — serialization, version semantics, reserved keys, TTL/cleanup
+
+### Relational and SQLite Persistence Providers
+
+#### WorkflowForge.Extensions.Persistence.Relational
+
+Database-agnostic provider base over `System.Data.Common` (`DbConnection`): schema creation with versioned migrations, typed JSON snapshot serialization, optimistic-concurrency saves (`IWorkflowPersistenceConditionalSave`), and waiting-instance queries. No ORM; correctness under concurrent writers comes from single-statement conditional updates, so one database safely serves multiple processes.
+
+**Installation:**
+```bash
+dotnet add package WorkflowForge.Extensions.Persistence.Relational
+```
+
+**Authoring a provider** — subclass the base and return your database's connection:
+
+```csharp
+using System.Data.Common;
+using WorkflowForge.Extensions.Persistence.Relational;
+
+public sealed class MyDatabasePersistenceProvider : RelationalWorkflowPersistenceProviderBase
+{
+    private readonly string _connectionString;
+
+    public MyDatabasePersistenceProvider(string connectionString) => _connectionString = connectionString;
+
+    protected override DbConnection CreateConnection() => new MyDbConnection(_connectionString);
+}
+```
+
+The defaults target dialects with `CREATE TABLE IF NOT EXISTS` and `LIMIT` support (SQLite, MySQL, PostgreSQL); override `ParameterPrefix`, `LimitClause`, the bootstrap DDL, or `Migrations` for other dialects. See the [provider README](https://github.com/animatlabs/workflow-forge/blob/main/src/extensions/WorkflowForge.Extensions.Persistence.Relational/README.md) for the schema, version/serialization/retention semantics, and the status column that backs `FindWaitingAsync()`.
+
+#### WorkflowForge.Extensions.Persistence.Sqlite
+
+Ready-made SQLite provider on [Microsoft.Data.Sqlite](https://learn.microsoft.com/dotnet/standard/data/sqlite/): durable snapshots, optimistic concurrency, migrations, and waiting-instance queries for a single file. `Microsoft.Data.Sqlite` and its native `e_sqlite3` assets flow as regular NuGet dependencies (never ILRepacked; see the [packaging policy](https://github.com/animatlabs/workflow-forge/blob/main/src/build/Packaging/README.md)).
+
+**Installation:**
+```bash
+dotnet add package WorkflowForge.Extensions.Persistence.Sqlite
+```
+
+**Usage:**
+```csharp
+using WorkflowForge.Extensions.Instances;
+using WorkflowForge.Extensions.Persistence.Sqlite;
+
+var provider = SqliteWorkflowPersistenceProvider.CreateFileBacked("workflows.db");
+var runner = new WorkflowInstanceRunner(provider, registry);
+var id = await runner.StartAsync("ApproveShip", 1);   // pauses on a signal
+
+// ... a later process reopens the same file and resumes durably ...
+var provider2 = SqliteWorkflowPersistenceProvider.CreateFileBacked("workflows.db");
+await new WorkflowInstanceRunner(provider2, registry).SignalAsync(id, "approve", "manager-ok");
+
+// Operators can list instances paused on a signal:
+var waiting = await provider.FindWaitingAsync();
+```
+
+**Registration (DI):**
+```csharp
+services.AddSqliteWorkflowPersistence("Data Source=workflows.db");
+```
+
+> **.NET Framework 4.8 hosts:** set a `RuntimeIdentifier` (e.g. `win-x64`) so NuGet selects the matching native `e_sqlite3` binary; without one, both the x86 and x64 binaries copy flat to the output and the wrong one can win.
+
+**See Also:**
+- Sample 39: Instance Restart (durable resume from a SQLite file)
+- Sample 40: Instance SQLite Concurrency (parallel signals, one winner)
+- [Relational provider README](https://github.com/animatlabs/workflow-forge/blob/main/src/extensions/WorkflowForge.Extensions.Persistence.Relational/README.md)
+
+#### WorkflowForge.Extensions.Instances
+
+External **signals** and **wait** states backed by **`IWorkflowPersistenceProvider`** (in-memory default via `new WorkflowInstanceRunner(registry)`).
+
+**Installation:**
+
+```bash
+dotnet add package WorkflowForge.Extensions.Instances
+```
+
+**Includes:**
+
+- `WorkflowInstanceRunner` with `StartAsync`, `SignalAsync`, and `ResumeAsync`
+- `WaitForSignalWorkflowOperation` for approval / webhook patterns
+- `WorkflowRegistry` for name/version → workflow factory
+- Optional `ChannelWorkflowSignalDelivery` for in-process producers
+
+**Usage:**
+
+```csharp
+using WorkflowForge.Extensions.Instances;
+using WorkflowForge.Extensions.Instances.Operations;
+using WorkflowForge.Extensions.Persistence; // BYO provider when not using the default
+
+var registry = new WorkflowRegistry();
+registry.Register("Demo", 1, () => /* workflow with WaitForSignal */);
+
+var runner = new WorkflowInstanceRunner(registry);
+var id = await runner.StartAsync("Demo", 1);
+await runner.SignalAsync(id, "approve", payload: true);
+
+// Production: share your app's persistence provider
+// var runner = new WorkflowInstanceRunner(myProvider, registry);
+```
+
+**See also:** Sample **38**, [architecture guide](../architecture/instances-and-signals.md), [events vs signals](../core/events.md).
 
 ### Observability Extensions
 
@@ -518,7 +641,7 @@ Package: `WorkflowForge.Extensions.Persistence`
 1) Implement the provider interface and plug it in via middleware:
 
 ```csharp
-using WorkflowForge.Extensions; // UsePersistence
+using WorkflowForge.Extensions.Persistence; // UsePersistence
 using WorkflowForge.Extensions.Persistence.Abstractions; // IWorkflowPersistenceProvider, WorkflowExecutionSnapshot
 
 public sealed class MyPersistenceProvider : IWorkflowPersistenceProvider
@@ -572,10 +695,16 @@ Package: `WorkflowForge.Extensions.Persistence.Recovery`
 Adds simple recovery orchestration that first attempts to resume from a snapshot and then runs a fresh execution with configurable retries/backoff. Best used with stable `InstanceId`/`WorkflowKey` and a shared provider (DB, file share, cache) for cross-process/host resume.
 
 ```csharp
+using WorkflowForge.Extensions.Persistence;
 using WorkflowForge.Extensions.Persistence.Recovery;
 
-var foundryKey = DeterministicGuid(options.InstanceId!);
-var workflowKey = DeterministicGuid(options.WorkflowKey!);
+var provider = new InMemoryWorkflowPersistenceProvider();
+var foundryKey = Guid.Parse("11111111-1111-1111-1111-111111111111");
+var workflowKey = Guid.Parse("22222222-2222-2222-2222-222222222222");
+
+using var foundry = WorkflowForge.CreateFoundry("OrderProcessing");
+foundry.BindPersistenceSnapshotKeys(foundryKey, workflowKey);
+foundry.UsePersistence(provider);
 
 await smith.ForgeWithRecoveryAsync(
     workflow,
@@ -591,6 +720,7 @@ Key points:
 - Resume attempts restore foundry properties and skip completed steps.
 - After resume, a fresh execution is attempted with retries (policy).
 - If resume or execution ultimately fails, the last exception is surfaced to the caller.
+- Execution is **at-least-once** for external side effects. Steps undone by compensation are re-run on resume **only** when post-compensation checkpointing is enabled — `ForgeWithRecoveryAsync` does this automatically. See [At-least-once execution and recovery](../core/at-least-once-execution.md).
 
 ##### Using resilience with recovery
 
@@ -601,13 +731,14 @@ using WorkflowForge.Extensions.Resilience;
 using WorkflowForge.Extensions.Persistence;
 using WorkflowForge.Extensions.Persistence.Recovery;
 
-var provider = new FilePersistenceProvider(checkpointPath);
-var options = new PersistenceOptions { InstanceId = "svc-west-1", WorkflowKey = "Order-v1" };
-var foundryKey = DeterministicGuid(options.InstanceId!);
-var workflowKey = DeterministicGuid(options.WorkflowKey!);
+// FilePersistenceProvider exists in WorkflowForge.Samples.BasicConsole only (BYO persistence pattern).
+var provider = new InMemoryWorkflowPersistenceProvider();
+var foundryKey = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+var workflowKey = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
 
 using var foundry = WorkflowForge.CreateFoundry("OrderProcessing");
-foundry.UsePersistence(provider, options);
+foundry.BindPersistenceSnapshotKeys(foundryKey, workflowKey);
+foundry.UsePersistence(provider);
 foundry.AddMiddleware(
     RetryMiddleware.WithExponentialBackoff(foundry.Logger,
         initialDelay: TimeSpan.FromMilliseconds(50),
@@ -721,6 +852,16 @@ using (var payment = foundry.StartActivity("PaymentProcessed"))
     payment?.SetTag("amount", order.Amount.ToString());
 }
 ```
+
+## Provider Authoring
+
+Implementing `IWorkflowPersistenceProvider` against your own database? The
+[provider authoring guide](provider-authoring.md) covers the full contract:
+serialization and type fidelity, the `IWorkflowPersistenceConditionalSave`
+version semantics that guard Instances signal delivery, the reserved
+`__wf_persistence_*` / `__wf_instance_*` property keys your store must round-trip,
+retention/TTL (Completed and Failed instance snapshots accumulate by design), and
+multi-host caveats (no recovery leases; resume runs in the publishing process).
 
 ## Extension Configuration Patterns
 
@@ -954,6 +1095,7 @@ public enum AuditEventType
     DataModified = 7,
     ValidationPerformed = 8,
     CompensationTriggered = 9,
+    OperationPaused = 10,
     Custom = 100
 }
 ```

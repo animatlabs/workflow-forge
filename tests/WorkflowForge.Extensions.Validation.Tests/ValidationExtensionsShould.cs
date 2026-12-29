@@ -161,6 +161,37 @@ namespace WorkflowForge.Extensions.Validation.Tests
         }
 
         [Fact]
+        public void ThrowInvalidOperationException_GivenIgnoreFailuresAndThrowOnValidationErrorBothTrue()
+        {
+            var options = new ValidationMiddlewareOptions
+            {
+                IgnoreValidationFailures = true,
+                ThrowOnValidationError = true
+            };
+
+            using var testFoundry = WF.WorkflowForge.CreateFoundry("ConflictingOptionsTest");
+
+            Assert.Throws<InvalidOperationException>(() =>
+                testFoundry.UseValidation(f => new TestModel { Value = 10 }, options));
+        }
+
+        [Fact]
+        public void ThrowInvalidOperationException_GivenCustomValidatorAndConflictingOptions()
+        {
+            var validator = new DataAnnotationsWorkflowValidator<TestModel>();
+            var options = new ValidationMiddlewareOptions
+            {
+                IgnoreValidationFailures = true,
+                ThrowOnValidationError = true
+            };
+
+            using var testFoundry = WF.WorkflowForge.CreateFoundry("ConflictingCustomValidatorOptionsTest");
+
+            Assert.Throws<InvalidOperationException>(() =>
+                testFoundry.UseValidation(validator, f => new TestModel { Value = 10 }, options));
+        }
+
+        [Fact]
         public void ThrowArgumentNullException_GivenDataAnnotationsWithNullFoundry()
         {
             IWorkflowFoundry? nullFoundry = null;

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using WorkflowForge.Abstractions;
+using WorkflowForge.Exceptions;
 
 namespace WorkflowForge.Extensions.Observability.OpenTelemetry
 {
@@ -57,6 +58,13 @@ namespace WorkflowForge.Extensions.Observability.OpenTelemetry
                 success = true;
                 activity?.SetStatus(ActivityStatusCode.Ok);
                 return result;
+            }
+            catch (WorkflowPausedException)
+            {
+                // A pause is not a failure, so it must not raise the error rate.
+                success = true;
+                activity?.SetTag("workflowforge.paused", true);
+                throw;
             }
             catch (Exception ex)
             {

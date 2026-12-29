@@ -11,7 +11,7 @@ namespace WorkflowForge.Services
     public sealed class FoundryServices : IFoundryServices
     {
         private readonly ConcurrentDictionary<string, object> _services = new();
-        private readonly IWorkflowForgeLogger _logger;
+        private volatile IWorkflowForgeLogger _logger;
 
         /// <summary>
         /// Initializes a new service bag.
@@ -87,6 +87,16 @@ namespace WorkflowForge.Services
 
         /// <inheritdoc />
         public bool ContainsKey(string key) => _services.ContainsKey(key);
+
+        /// <summary>
+        /// Updates the logger used for disposal diagnostics. Used by test doubles that expose a
+        /// settable logger after construction.
+        /// </summary>
+        /// <param name="logger">The new logger, or null to use <see cref="NullLogger"/>.</param>
+        internal void SetLogger(IWorkflowForgeLogger? logger)
+        {
+            _logger = logger ?? NullLogger.Instance;
+        }
 
         /// <inheritdoc />
         public bool TryAdd(string key, object value)

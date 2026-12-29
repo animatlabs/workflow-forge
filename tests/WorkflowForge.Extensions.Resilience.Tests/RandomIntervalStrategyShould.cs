@@ -52,7 +52,7 @@ public class RandomIntervalStrategyShould
 
         // Act
         var delays = new List<TimeSpan>();
-        for (int i = 2; i <= 6; i++) // Start from 2 since first attempt returns 0
+        for (int i = 1; i <= 6; i++) // Every attempt, including the first, draws from [min, max]
         {
             delays.Add(strategy.GetRetryDelay(i, null));
         }
@@ -111,13 +111,18 @@ public class RandomIntervalStrategyShould
     }
 
     [Fact]
-    public void ReturnZero_GivenGetRetryDelayForFirstAttempt()
+    public void ReturnRandomInterval_GivenGetRetryDelayForFirstAttempt()
     {
-        var strategy = new RandomIntervalStrategy(3, TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(1));
+        var minInterval = TimeSpan.FromMilliseconds(100);
+        var maxInterval = TimeSpan.FromSeconds(1);
+        var strategy = new RandomIntervalStrategy(3, minInterval, maxInterval);
 
         var delay = strategy.GetRetryDelay(1, null);
 
-        Assert.Equal(TimeSpan.Zero, delay);
+        // The first retry must wait within the configured random interval
+        // instead of firing immediately.
+        Assert.True(delay >= minInterval);
+        Assert.True(delay <= maxInterval);
     }
 
     [Fact]
