@@ -49,7 +49,8 @@ namespace WorkflowForge.Operations
                     ["InputType"] = inputData?.GetType().Name ?? FoundryPropertyKeys.NullDisplayValue,
                     ["OperationId"] = Id.ToString(),
                     ["OperationName"] = Name,
-                    ["WorkflowId"] = foundry.ExecutionId.ToString(),
+                    ["FoundryExecutionId"] = foundry.ExecutionId.ToString(),
+                    ["WorkflowId"] = foundry.CurrentWorkflow?.Id.ToString() ?? FoundryPropertyKeys.UnknownValue,
                     ["WorkflowName"] = foundry.CurrentWorkflow?.Name ?? FoundryPropertyKeys.UnknownValue
                 };
 

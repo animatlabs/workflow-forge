@@ -50,9 +50,15 @@ namespace WorkflowForge.Operations
             {
                 return await _executeFunc(inputData, foundry, cancellationToken).ConfigureAwait(false);
             }
-            catch (Exception ex) when (!(ex is OperationCanceledException))
+            catch (Exception ex) when (ex is not OperationCanceledException and not WorkflowPausedException)
             {
-                throw new WorkflowOperationException($"Operation '{Name}' failed during execution.", ex);
+                throw new WorkflowOperationException(
+                    $"Operation '{Name}' failed during execution.",
+                    ex,
+                    foundry.ExecutionId,
+                    foundry.CurrentWorkflow?.Id,
+                    Name,
+                    Id);
             }
         }
 
@@ -72,7 +78,7 @@ namespace WorkflowForge.Operations
             {
                 await _restoreFunc(outputData, foundry, cancellationToken).ConfigureAwait(false);
             }
-            catch (Exception ex) when (!(ex is OperationCanceledException))
+            catch (Exception ex) when (ex is not OperationCanceledException and not WorkflowPausedException)
             {
                 throw new WorkflowRestoreException(
                     $"Operation '{Name}' failed during restoration.",
@@ -109,6 +115,9 @@ namespace WorkflowForge.Operations
 
         /// <summary>
         /// Creates an operation that performs an action without returning data.
+        /// The input is passed through unchanged so the operation can sit mid-chain without
+        /// breaking output chaining, matching <see cref="ActionWorkflowOperation"/> and the
+        /// foundry WithOperation adapters.
         /// </summary>
         /// <param name="name">The operation name.</param>
         /// <param name="action">The action to perform.</param>
@@ -119,12 +128,15 @@ namespace WorkflowForge.Operations
             return new DelegateWorkflowOperation(name, (input, _, _) =>
             {
                 action(input);
-                return Task.FromResult<object?>(null);
+                return Task.FromResult(input);
             }, restoreFunc);
         }
 
         /// <summary>
         /// Creates an operation that performs an asynchronous action without returning data.
+        /// The input is passed through unchanged so the operation can sit mid-chain without
+        /// breaking output chaining, matching <see cref="ActionWorkflowOperation"/> and the
+        /// foundry WithOperation adapters.
         /// </summary>
         /// <param name="name">The operation name.</param>
         /// <param name="action">The asynchronous action to perform.</param>
@@ -135,7 +147,7 @@ namespace WorkflowForge.Operations
             return new DelegateWorkflowOperation(name, async (input, _, _) =>
             {
                 await action(input).ConfigureAwait(false);
-                return null;
+                return input;
             }, restoreFunc);
         }
     }
@@ -186,9 +198,15 @@ namespace WorkflowForge.Operations
             {
                 return await _executeFunc(inputData, foundry, cancellationToken).ConfigureAwait(false);
             }
-            catch (Exception ex) when (!(ex is OperationCanceledException))
+            catch (Exception ex) when (ex is not OperationCanceledException and not WorkflowPausedException)
             {
-                throw new WorkflowOperationException($"Operation '{Name}' failed during execution.", ex);
+                throw new WorkflowOperationException(
+                    $"Operation '{Name}' failed during execution.",
+                    ex,
+                    foundry.ExecutionId,
+                    foundry.CurrentWorkflow?.Id,
+                    Name,
+                    Id);
             }
         }
 
@@ -208,9 +226,14 @@ namespace WorkflowForge.Operations
             {
                 await _restoreFunc(outputData, foundry, cancellationToken).ConfigureAwait(false);
             }
-            catch (Exception ex) when (!(ex is OperationCanceledException))
+            catch (Exception ex) when (ex is not OperationCanceledException and not WorkflowPausedException)
             {
-                throw new WorkflowRestoreException($"Operation '{Name}' failed during restoration.", ex);
+                throw new WorkflowRestoreException(
+                    $"Operation '{Name}' failed during restoration.",
+                    ex,
+                    foundry.ExecutionId,
+                    foundry.CurrentWorkflow?.Id,
+                    Name);
             }
         }
 

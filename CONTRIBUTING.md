@@ -79,7 +79,7 @@ dotnet test -c Release
 
 ## Release Process
 
-1. **Version Bump**: Update `<Version>` and the shared `<PackageReleaseNotes>` in `src/Directory.Build.props`; all 13 packable projects inherit both. Add a package-specific `<PackageReleaseNotes>` to an individual `.csproj` only when that package has its own breaking change
+1. **Version Bump**: Update `<Version>` and the shared `<PackageReleaseNotes>` in `src/Directory.Build.props`; all 16 packable projects inherit both. Add a package-specific `<PackageReleaseNotes>` to an individual `.csproj` only when that package has its own breaking change
 2. **Documentation**: Update `README.md`, `CHANGELOG.md`, and `docs/` with new version and benchmark data
 3. **Build & Test**: Run `dotnet build` and `dotnet test` across all target frameworks (net48, net8.0, net10.0)
 4. **Pack**: Run `dotnet pack` to generate `.nupkg` and `.snupkg` packages

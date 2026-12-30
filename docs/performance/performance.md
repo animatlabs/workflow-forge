@@ -7,11 +7,11 @@ description: "Performance overview and benchmarks: comparative speedups and allo
 
 Where WorkflowForge sits on BenchmarkDotNet runs: internal numbers, comparisons, targets, and tuning notes.
 
-**Version**: 2.2.0  
+**Version**: 2.2.0 (results measured on the 2.2.0 release; see [Version History](#version-history))  
 **Test System**: Windows 11 (25H2), Intel 11th Gen i7-1185G7, .NET SDK 10.0.103  
 **Runtimes**: .NET 10.0.3, .NET 8.0.24, .NET Framework 4.8.1  
 **BenchmarkDotNet**: v0.15.8, 10 iterations per job  
-**Last Updated**: 14 September 2026 (2.2.0 hot-path release; full comparative BenchmarkDotNet re-run on release runner before tag)
+**Last Updated**: 14 September 2026 (2.2.0 hot-path release). 2.3.0 numbers will be published after the 2.3.0 release run; benchmarks are run locally per [RELEASING](../RELEASING.md).
 
 > **Reading the 2.1.0 → 2.2.0 deltas.** Several numbers below moved by 10–1000x since the last
 > published run. Before treating that as a real speedup (or a regression, where a competitive
@@ -32,6 +32,12 @@ Where WorkflowForge sits on BenchmarkDotNet runs: internal numbers, comparisons,
 >    the remaining delta is genuine. Concurrency scaling (8.0x @ 8 workers, 15.9x @ 16) is unchanged
 >    from 2.1.0, which is the control for "did real throughput change": it didn't move, because that
 >    ratio cancels out most harness noise on its own.
+>
+> **2.3.0 harness note.** After the 2.2.0 run, the comparative harness was aligned again: the
+> WorkflowForge arms used to create their foundry and register operations *inside* the timed
+> region while Workflow Core registered its definitions in untimed setup. That setup now sits in
+> untimed setup for every arm, so the next published run will show slightly lower WorkflowForge
+> medians for the execution scenarios. The tables below still report the 2.2.0 run as measured.
 
 ---
 
@@ -64,7 +70,7 @@ On .NET 10, 8, and .NET Framework 4.8 the comparative harness reports **2-583x f
 <div class="perf-stats">
   <div class="perf-stat">
     <div class="perf-stat-value">584x</div>
-    <div class="perf-stat-label">Faster (State Machine vs Elsa)</div>
+    <div class="perf-stat-label">Faster (State Transitions vs Elsa)</div>
   </div>
   <div class="perf-stat">
     <div class="perf-stat-value">533x</div>
@@ -91,11 +97,11 @@ These internal benchmarks measure WorkflowForge in isolation across all three ru
 |--------|----------|-----------|-------------|
 | **Operation Execution** | 76ns–9.5μs median | 74ns–9.5μs median | 216ns–32μs median |
 | **Operation Creation** | ~51ns median | ~48ns median | ~60ns median |
-| **Workflow Throughput** | ~4–211μs (custom, 1–50 ops) | ~4–211μs (custom, 1–50 ops) | ~5–345μs (1–50 ops) |
+| **Workflow Throughput** | ~4–110μs (custom, 1–50 ops) | ~4–110μs (custom, 1–50 ops) | ~9–321μs (1–50 ops) |
 | **Memory Baseline** | 4.03KB (constant) | 4.03KB (constant) | N/A‡ |
 | **Concurrent Scaling** | 8.0x (8 wf), 15.9x (16 wf) | 8.0x (8 wf), 15.9x (16 wf) | 8.1x (8 wf), 16.2x (16 wf) |
 
-‡ .NET Framework 4.8 does not report memory allocation metrics in BenchmarkDotNet.
+‡ Allocation metrics were not captured for .NET Framework 4.8 in the published internal run; the cell is marked N/A rather than 0.
 
 **Observations**
 
@@ -110,14 +116,14 @@ For operation-by-operation results, throughput scaling, memory patterns, and con
 
 ## Competitive Performance Summary
 
-WorkflowForge is run beside Workflow Core and Elsa on **twelve shared scenarios** (same script) on .NET 10.0, 8.0, and .NET Framework 4.8. Peak ratio in our log: **584x** wall time (state machine vs Elsa, .NET 10.0). Shortest median: **6.90μs** (creation overhead, .NET FX 4.8). Aggregate bands from the tables: **2–583x** time, **1–533x** allocation.
+WorkflowForge is run beside Workflow Core and Elsa on **twelve shared scenarios** (same script) on .NET 10.0, 8.0, and .NET Framework 4.8. Peak ratio in our log: **584x** wall time (state transitions vs Elsa, .NET 10.0). Shortest median: **6.90μs** (creation overhead, .NET FX 4.8). Aggregate bands from the tables: **2–583x** time, **1–533x** allocation.
 
 {% include benchmark-data.md %}
 
 {% if site.url %}
 <div class="perf-vchart">
-  <div class="perf-vchart-title">State Machine Execution (25 Transitions)</div>
-  <div class="perf-vchart-subtitle">State machine, 25 transitions (.NET 10.0); values from tables below</div>
+  <div class="perf-vchart-title">State Transitions Execution (25 Transitions)</div>
+  <div class="perf-vchart-subtitle">Counted transition loop, 25 transitions (.NET 10.0); values from tables below</div>
   <div class="perf-vchart-container">
     <div class="perf-vchart-group">
       <div class="perf-vchart-bars">
@@ -162,7 +168,8 @@ WorkflowForge maintains the following performance targets:
 | Metric | Target | Status |
 |--------|--------|--------|
 | Operation execution | <100μs median for simple operations | Met (sub-μs for logging; chained ops ~10μs) |
-| Workflow creation | <5μs overhead | Met (~48ns op creation; ~18μs workflow creation in comparative harness) |
+| Operation creation | <1μs overhead | Met (~48ns median) |
+| Workflow creation | <25μs overhead | Met (~18μs workflow creation in comparative harness) |
 | Memory baseline | <5KB for minimal workflows | Met (4.03KB) |
 | GC pressure | No Gen2 collections in typical workloads | Met |
 | Concurrent scaling | Near-linear | Met (8.0x for 8, 15.9x for 16) |
@@ -195,7 +202,7 @@ Use `ForEachWorkflowOperation` for parallel execution of independent operations.
 
 ### 5. Minimize Middleware
 
-Add only necessary middleware. Each middleware adds ~1–5μs overhead per operation.
+Add only necessary middleware. The published suite measures per-operation cost (74ns–9.5μs median depending on operation type) but does not isolate the overhead each middleware layer adds on top; treat in-process middleware cost as unmeasured here and benchmark your own stack. Middleware that does I/O is a different category: the Persistence middleware saves a snapshot after **every** operation, so its cost is your provider's round-trip time — microseconds for in-memory stores, milliseconds for a database or blob endpoint.
 
 ### 6. Avoid Large Object Allocations
 
@@ -234,18 +241,30 @@ For detailed code examples and patterns, see [Internal Benchmarks](internal-benc
 
 ### Reproduction
 
+`dotnet run` accepts a single `-f`, so run once per target framework; each command produces that runtime's results:
+
 **Internal benchmarks**:
 
 ```bash
 cd src/benchmarks/WorkflowForge.Benchmarks
-dotnet run -c Release -f net48 -f net8.0 -f net10.0
+dotnet run -c Release -f net48
+dotnet run -c Release -f net8.0
+dotnet run -c Release -f net10.0
 ```
 
 **Competitive benchmarks**:
 
 ```bash
 cd src/benchmarks/WorkflowForge.Benchmarks.Comparative
-dotnet run -c Release -f net48 -f net8.0 -f net10.0
+dotnet run -c Release -f net48
+dotnet run -c Release -f net8.0
+dotnet run -c Release -f net10.0
+```
+
+Quote `--filter` patterns (unquoted globs expand in bash), and pass BenchmarkDotNet CLI options after `--`:
+
+```bash
+dotnet run -c Release -f net8.0 -- --filter "*OperationPerformanceBenchmark*" --job short
 ```
 
 BenchmarkDotNet writes output under `BenchmarkDotNet.Artifacts/results/`. Expect full comparative runs to take about 30–60 minutes.
@@ -253,6 +272,13 @@ BenchmarkDotNet writes output under `BenchmarkDotNet.Artifacts/results/`. Expect
 ---
 
 ## Version History
+
+### Version 2.3.0 (in progress)
+
+- Aligned comparative timed regions: WorkflowForge arms now register foundries and operations in untimed setup, matching Workflow Core and Elsa (published tables still report the 2.2.0 run).
+- Relabelled Scenario 9 from "State Machine" to "State Transitions": the scripted scenario is a counted transition loop, not a branching state machine.
+- Added internal Persistence and Instances benchmarks. Benchmarks run locally (see [Benchmark Methodology](#benchmark-methodology) and [RELEASING](../RELEASING.md)); there is no benchmarks CI lane.
+- 2.3.0 numbers will be published after the 2.3.0 release run.
 
 ### Version 2.2.0 (September 2026)
 

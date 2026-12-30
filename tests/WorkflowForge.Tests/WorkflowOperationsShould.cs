@@ -229,7 +229,7 @@ public class WorkflowOperationsShould
     }
 
     [Fact]
-    public void ThrowArgumentException_GivenNullProcessor()
+    public void ThrowArgumentException_GivenEmptyOperations()
     {
         // Arrange
         var operations = Array.Empty<IWorkflowOperation>();

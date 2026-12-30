@@ -58,6 +58,42 @@ public class HealthCheckServiceEdgeCasesShould
     }
 
     [Fact]
+    public async Task ReturnResult_GivenCheckHealthAsyncWithRegisteredName()
+    {
+        using var service = new HealthCheckService(new ConsoleLogger(), registerBuiltInHealthChecks: false);
+        service.RegisterHealthCheck(new StaticHealthCheck("Named", HealthStatus.Degraded));
+
+        var result = await service.CheckHealthAsync("Named");
+
+        Assert.NotNull(result);
+        Assert.Equal(HealthStatus.Degraded, result.Status);
+    }
+
+    [Fact]
+    public async Task ReturnNull_GivenCheckHealthAsyncWithUnknownName()
+    {
+        using var service = new HealthCheckService(new ConsoleLogger(), registerBuiltInHealthChecks: false);
+
+        var result = await service.CheckHealthAsync("DoesNotExist");
+
+        Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task PopulateLastResults_GivenCheckHealthAsync()
+    {
+        using var service = new HealthCheckService(new ConsoleLogger(), registerBuiltInHealthChecks: false);
+        service.RegisterHealthCheck(new StaticHealthCheck("One", HealthStatus.Healthy));
+        service.RegisterHealthCheck(new StaticHealthCheck("Two", HealthStatus.Degraded));
+
+        var results = await service.CheckHealthAsync();
+
+        Assert.Equal(results.Count, service.LastResults.Count);
+        Assert.Equal(results["One"].Status, service.LastResults["One"].Status);
+        Assert.Equal(results["Two"].Status, service.LastResults["Two"].Status);
+    }
+
+    [Fact]
     public async Task ThrowArgumentException_GivenBlankNameForSingleCheck()
     {
         using var service = new HealthCheckService(new ConsoleLogger(), registerBuiltInHealthChecks: false);

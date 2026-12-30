@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -18,10 +19,21 @@ def _load_nav(root: Path) -> dict:
         return json.load(f)
 
 
-def _jekyll_header(nav: dict) -> str:
+def _read_package_version(root: Path) -> str:
+    """Read the centralized Version from src/Directory.Build.props."""
+    props_path = root / "src" / "Directory.Build.props"
+    if props_path.is_file():
+        m = re.search(r"<Version>([^<]+)</Version>", props_path.read_text(encoding="utf-8"))
+        if m:
+            return m.group(1).strip()
+    return "latest"
+
+
+def _jekyll_header(nav: dict, version: str) -> str:
     icon = nav["iconUrl"]
     title = nav["siteTitle"]
     gh = nav["githubUrl"]
+    version_label = f"v{version}" if version != "latest" else "latest"
     links = "\n".join(
         f'        <a href="{{{{ \'/{item["path"]}\' | relative_url }}}}">{item["label"]}</a>'
         for item in nav["links"]
@@ -34,6 +46,7 @@ def _jekyll_header(nav: dict) -> str:
     </a>
     <nav class="site-nav">
 {links}
+      <a href="https://github.com/animatlabs/workflow-forge/releases" class="version-badge" title="Release versions on GitHub" target="_blank" rel="noopener">{version_label}</a>
       <button class="dark-mode-toggle" id="dark-mode-toggle" aria-label="Toggle dark mode" title="Toggle dark mode">
         <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
         <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
@@ -52,15 +65,16 @@ def _jekyll_header(nav: dict) -> str:
 
 def sync(root: Path) -> None:
     nav = _load_nav(root)
+    version = _read_package_version(root)
     includes = root / "docs" / "_includes"
     includes.mkdir(parents=True, exist_ok=True)
-    (includes / "site-chrome-header.html").write_text(_jekyll_header(nav), encoding="utf-8")
+    (includes / "site-chrome-header.html").write_text(_jekyll_header(nav, version), encoding="utf-8")
 
 
 def main() -> int:
     root = _repo_root()
     sync(root)
-    print("Synced Jekyll header from docs/_chrome/nav.json", flush=True)
+    print("Synced Jekyll header from docs/_chrome/nav.json")
     return 0
 
 

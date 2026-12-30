@@ -113,6 +113,7 @@ namespace WorkflowForge.Tests.OrchestrationTests
             await smith.ForgeAsync(workflow, foundry.Object);
 
             // Assert
+            foundry.Verify(f => f.SetCurrentWorkflow(workflow), Times.Once);
             foundry.Verify(f => f.ReplaceOperations(workflow.Operations), Times.Once);
             foundry.Verify(f => f.ForgeAsync(It.IsAny<CancellationToken>()), Times.Once);
         }

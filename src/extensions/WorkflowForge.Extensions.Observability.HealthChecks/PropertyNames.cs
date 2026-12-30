@@ -4,7 +4,7 @@ namespace WorkflowForge.Extensions.Observability.HealthChecks
     /// Property names specific to health checks for structured logging.
     /// These properties extend the core PropertyNames with health monitoring context.
     /// </summary>
-    public static class HealthCheckPropertyNames
+    internal static class HealthCheckPropertyNames
     {
         #region Health Check Execution
 

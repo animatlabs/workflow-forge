@@ -44,7 +44,7 @@ public class MixedCompensationShould
     [Fact]
     public async Task CompensateInReverseOrder_GivenRestorableThenLoggingThenFailing()
     {
-        // Arrange: Restorable first, then LoggingOperation, then failing
+        // Arrange: two restorable operations with a logging no-op between them, then failing
         var restoreOrder = new List<string>();
         var workflow = WorkflowForge.CreateWorkflow("ReverseCompensation")
             .AddOperation("RestorableFirst", (foundry, ct) => Task.CompletedTask,
@@ -54,6 +54,12 @@ public class MixedCompensationShould
                     return Task.CompletedTask;
                 })
             .AddOperation(LoggingOperation.Info("LogStep"))
+            .AddOperation("RestorableSecond", (foundry, ct) => Task.CompletedTask,
+                (foundry, ct) =>
+                {
+                    restoreOrder.Add("RestorableSecond");
+                    return Task.CompletedTask;
+                })
             .AddOperation("FailingStep", (foundry, ct) =>
             {
                 throw new InvalidOperationException("Fail");
@@ -61,13 +67,13 @@ public class MixedCompensationShould
             .Build();
 
         using var smith = WorkflowForge.CreateSmith();
-        var foundry = WorkflowForge.CreateFoundry("ReverseCompensation");
+        using var foundry = WorkflowForge.CreateFoundry("ReverseCompensation");
 
         // Act - ActionWorkflowOperation wraps in WorkflowOperationException
         await Assert.ThrowsAsync<WorkflowOperationException>(() => smith.ForgeAsync(workflow, foundry));
 
-        // Assert - Compensation runs in reverse: FailingStep (skipped), LoggingStep (no-op), RestorableFirst (restored)
-        Assert.Contains("RestorableFirst", restoreOrder);
-        Assert.Single(restoreOrder); // Only RestorableFirst has real restore logic; LoggingOperation no-op doesn't add to list
+        // Assert - Compensation runs in exact reverse execution order; the logging no-op
+        // restore contributes nothing to the list
+        Assert.Equal(new[] { "RestorableSecond", "RestorableFirst" }, restoreOrder);
     }
 }

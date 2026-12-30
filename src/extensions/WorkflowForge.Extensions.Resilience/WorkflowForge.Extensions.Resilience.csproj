@@ -11,11 +11,11 @@
     <!-- Package Information -->
     <PackageId>WorkflowForge.Extensions.Resilience</PackageId>
     <Title>WorkflowForge Resilience Extension</Title>
-    <Description>Resilience and retry extension for WorkflowForge workflow engine. Provides circuit breakers, retry strategies, and timeout management for robust workflow execution.</Description>
+    <Description>Resilience extension for WorkflowForge workflow engine. Provides retry strategies and a built-in circuit-breaker policy for robust workflow execution.</Description>
     <Authors>AnimatLabs</Authors>
     <Company>AnimatLabs</Company>
     <Product>WorkflowForge Resilience Extension</Product>
-    <PackageTags>workflowforge;workflow;retry;resilience;circuit-breaker;timeout;dotnet;csharp</PackageTags>
+    <PackageTags>workflowforge;workflow;retry;resilience;circuit-breaker;dotnet;csharp</PackageTags>
     <PackageProjectUrl>https://github.com/animatlabs/workflow-forge</PackageProjectUrl>
     <RepositoryUrl>https://github.com/animatlabs/workflow-forge</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
@@ -33,11 +33,14 @@
 
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <WarningsAsErrors />
-    <WarningsNotAsErrors>CS1591</WarningsNotAsErrors>
-  </PropertyGroup>
+    </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="../../core/WorkflowForge/WorkflowForge.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="WorkflowForge.Extensions.Resilience.Tests, PublicKey=00240000048000009400000006020000002400005253413100040000010001009d883a96b0c1cfcb01446b2ba3852a92b3bc02360271519ee55b0b7fa1b6800caa47bb0549aa61d1ffc32a5a868596e3f232b875cca12d4e16bb28344a4aa91f233a28fb18bffbf962d661c1120760cc04b8431fd2e2c02104b92095e7ffd7ebd58ccac1fdb32ac7418d60176305494ee7d3f86192d8d4acef83642b81ce5ed2" />
   </ItemGroup>
 
   <ItemGroup>

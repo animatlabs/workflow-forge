@@ -57,11 +57,6 @@ namespace WorkflowForge.Extensions.DependencyInjection
             var coreSection = coreSectionName ?? WorkflowForgeOptions.DefaultSectionName;
             services.AddOptions<WorkflowForgeOptions>()
                 .Bind(configuration.GetSection(coreSection))
-                .Configure(opts =>
-                {
-                    // Store the actual section name used
-                    // Note: Can't modify SectionName as it's read-only, handled via constructor
-                })
                 .Validate(opts =>
                 {
                     var errors = opts.Validate();

@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <AssemblyName>WorkflowForge.Extensions.Persistence.Relational</AssemblyName>
+    <RootNamespace>WorkflowForge.Extensions.Persistence.Relational</RootNamespace>
+
+    <!-- Package Information -->
+    <PackageId>WorkflowForge.Extensions.Persistence.Relational</PackageId>
+    <Title>WorkflowForge Relational Persistence Extension</Title>
+    <Description>Database-agnostic relational persistence base for WorkflowForge: shared schema migrations, typed JSON snapshot serialization, optimistic-concurrency saves, and waiting-instance queries over any DbConnection. Bring your own ADO.NET driver.</Description>
+    <Authors>AnimatLabs</Authors>
+    <Company>AnimatLabs</Company>
+    <Product>WorkflowForge Relational Persistence Extension</Product>
+    <PackageTags>workflowforge;workflow;persistence;relational;database;sql;state;checkpoint;resume;dotnet;csharp</PackageTags>
+    <PackageProjectUrl>https://github.com/animatlabs/workflow-forge</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/animatlabs/workflow-forge</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <RepositoryBranch>main</RepositoryBranch>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
+
+    <!-- NuGet Package Settings -->
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+
+    <!-- Documentation (NuGet readme generated; see src/build/Packaging/NuGetReadme.targets) -->
+    <PackageIcon>icon.png</PackageIcon>
+    <!-- Version is centralized in src/Directory.Build.props -->
+
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WarningsAsErrors />
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../WorkflowForge.Extensions.Persistence/WorkflowForge.Extensions.Persistence.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Text.Json" />
+    <PackageReference Include="SonarAnalyzer.CSharp">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../../icon.png" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="WorkflowForge.Extensions.Persistence.Sqlite.Tests, PublicKey=00240000048000009400000006020000002400005253413100040000010001009d883a96b0c1cfcb01446b2ba3852a92b3bc02360271519ee55b0b7fa1b6800caa47bb0549aa61d1ffc32a5a868596e3f232b875cca12d4e16bb28344a4aa91f233a28fb18bffbf962d661c1120760cc04b8431fd2e2c02104b92095e7ffd7ebd58ccac1fdb32ac7418d60176305494ee7d3f86192d8d4acef83642b81ce5ed2" />
+  </ItemGroup>
+</Project>

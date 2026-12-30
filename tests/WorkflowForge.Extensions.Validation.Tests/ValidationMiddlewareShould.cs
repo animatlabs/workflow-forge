@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Threading;
 using System.Threading.Tasks;
 using WorkflowForge.Abstractions;
 using WorkflowForge.Extensions.Validation.Options;
+using WorkflowForge.Operations;
 using WF = WorkflowForge;
 
 namespace WorkflowForge.Extensions.Validation.Tests
@@ -99,9 +101,10 @@ namespace WorkflowForge.Extensions.Validation.Tests
             var adapter = new DataAnnotationsWorkflowValidator<TestData>();
             var dataExtractor = new Func<IWorkflowFoundry, object?>(f => null);
             var options = new ValidationMiddlewareOptions { ThrowOnValidationError = true };
+            var logger = new CapturingLogger();
 
             var middleware = new ValidationMiddleware(
-                _foundry.Logger,
+                logger,
                 new TestWorkflowValidator(adapter),
                 dataExtractor,
                 options);
@@ -113,6 +116,9 @@ namespace WorkflowForge.Extensions.Validation.Tests
             await middleware.ExecuteAsync(_operation, _foundry, null, Next, CancellationToken.None);
 
             Assert.True(nextCalled);
+            var warning = Assert.Single(logger.Warnings);
+            Assert.Contains("no data to validate", warning.Message);
+            Assert.Contains(_operation.Name, warning.Args);
         }
 
         [Fact]
@@ -169,6 +175,50 @@ namespace WorkflowForge.Extensions.Validation.Tests
 
             Assert.False(_foundry.Properties.ContainsKey("Validation.Status"));
             Assert.False(_foundry.Properties.ContainsKey("Validation.Errors"));
+        }
+
+        private sealed class CapturingLogger : IWorkflowForgeLogger
+        {
+            public List<(string Message, object[] Args)> Warnings { get; } = new();
+
+            public bool IsEnabled(WorkflowForgeLogLevel level) => true;
+
+            public IDisposable BeginScope<TState>(TState state, IDictionary<string, string>? properties = null)
+                => new NoOpScope();
+
+            public void LogWarning(string message, params object[] args) => Warnings.Add((message, args));
+
+            public void LogWarning(Exception exception, string message, params object[] args) => Warnings.Add((message, args));
+
+            public void LogWarning(IDictionary<string, string> properties, string message, params object[] args) => Warnings.Add((message, args));
+
+            public void LogWarning(IDictionary<string, string> properties, Exception exception, string message, params object[] args) => Warnings.Add((message, args));
+
+            public void LogTrace(string message, params object[] args) { }
+            public void LogTrace(Exception exception, string message, params object[] args) { }
+            public void LogTrace(IDictionary<string, string> properties, string message, params object[] args) { }
+            public void LogTrace(IDictionary<string, string> properties, Exception exception, string message, params object[] args) { }
+            public void LogDebug(string message, params object[] args) { }
+            public void LogDebug(Exception exception, string message, params object[] args) { }
+            public void LogDebug(IDictionary<string, string> properties, string message, params object[] args) { }
+            public void LogDebug(IDictionary<string, string> properties, Exception exception, string message, params object[] args) { }
+            public void LogInformation(string message, params object[] args) { }
+            public void LogInformation(Exception exception, string message, params object[] args) { }
+            public void LogInformation(IDictionary<string, string> properties, string message, params object[] args) { }
+            public void LogInformation(IDictionary<string, string> properties, Exception exception, string message, params object[] args) { }
+            public void LogError(string message, params object[] args) { }
+            public void LogError(Exception exception, string message, params object[] args) { }
+            public void LogError(IDictionary<string, string> properties, string message, params object[] args) { }
+            public void LogError(IDictionary<string, string> properties, Exception exception, string message, params object[] args) { }
+            public void LogCritical(string message, params object[] args) { }
+            public void LogCritical(Exception exception, string message, params object[] args) { }
+            public void LogCritical(IDictionary<string, string> properties, string message, params object[] args) { }
+            public void LogCritical(IDictionary<string, string> properties, Exception exception, string message, params object[] args) { }
+
+            private sealed class NoOpScope : IDisposable
+            {
+                public void Dispose() { }
+            }
         }
 
         private class TestData

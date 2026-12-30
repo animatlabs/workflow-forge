@@ -1,3 +1,4 @@
+using WorkflowForge.Abstractions;
 using WorkflowForge.Benchmarks.Comparative.Scenarios;
 using WorkflowForge.Extensions;
 
@@ -6,26 +7,25 @@ namespace WorkflowForge.Benchmarks.Comparative.Implementations.WorkflowForge;
 public class Scenario9_StateMachine_WorkflowForge : IWorkflowScenario
 {
     private readonly ScenarioParameters _parameters;
+    private IWorkflowFoundry _foundry = null!;
 
-    public string Name => "State Machine";
-    public string Description => $"Execute {_parameters.OperationCount} state transitions";
+    public string Name => "State Transitions";
+    public string Description => $"Execute {_parameters.OperationCount} state transitions in a counted loop";
 
     public Scenario9_StateMachine_WorkflowForge(ScenarioParameters parameters)
     {
         _parameters = parameters;
     }
 
-    public Task SetupAsync() => Task.CompletedTask;
-
-    public async Task<ScenarioResult> ExecuteAsync()
+    public Task SetupAsync()
     {
-        using var foundry = global::WorkflowForge.WorkflowForge.CreateFoundry("StateMachine");
-        foundry.Properties["state"] = 0;
+        // Definition registration belongs in setup; the timed region covers execution only.
+        _foundry = global::WorkflowForge.WorkflowForge.CreateFoundry("StateMachine");
 
         for (int i = 0; i < _parameters.OperationCount; i++)
         {
             var transitionIndex = i;
-            foundry.WithOperation($"Transition_{transitionIndex}", foundry =>
+            _foundry.WithOperation($"Transition_{transitionIndex}", foundry =>
             {
                 var currentState = foundry.Properties.TryGetValue("state", out var stateValue) && stateValue is int state
                     ? state
@@ -36,9 +36,18 @@ public class Scenario9_StateMachine_WorkflowForge : IWorkflowScenario
             });
         }
 
-        await foundry.ForgeAsync();
+        return Task.CompletedTask;
+    }
 
-        var finalState = foundry.Properties.TryGetValue("state", out var finalStateValue) && finalStateValue is int finalStateCount
+    public async Task<ScenarioResult> ExecuteAsync()
+    {
+        // Per-run state, matching the fresh data object the competitors create per run.
+        _foundry.Properties["state"] = 0;
+        _foundry.Properties["last_transition"] = -1;
+
+        await _foundry.ForgeAsync();
+
+        var finalState = _foundry.Properties.TryGetValue("state", out var finalStateValue) && finalStateValue is int finalStateCount
             ? finalStateCount
             : 0;
         return new ScenarioResult
@@ -50,5 +59,9 @@ public class Scenario9_StateMachine_WorkflowForge : IWorkflowScenario
         };
     }
 
-    public Task CleanupAsync() => Task.CompletedTask;
+    public Task CleanupAsync()
+    {
+        _foundry?.Dispose();
+        return Task.CompletedTask;
+    }
 }

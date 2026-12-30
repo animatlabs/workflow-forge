@@ -354,7 +354,7 @@ namespace WorkflowForge.Tests.OrchestrationTests
         }
 
         [Fact]
-        public async Task DisposeExcessFoundries_GivenPoolOverflow()
+        public async Task CompleteSuccessfully_GivenPoolOverflow()
         {
             using var smith = WorkflowForge.CreateSmith();
             var poolSize = Environment.ProcessorCount * 2;
@@ -378,23 +378,34 @@ namespace WorkflowForge.Tests.OrchestrationTests
             var options = new WorkflowForgeOptions { MaxConcurrentWorkflows = 1 };
             using var smith = WorkflowForge.CreateSmith(options: options);
 
-            var executionOrder = new ConcurrentBag<int>();
+            var activeCount = 0;
+            var maxObserved = 0;
+            var lockObj = new object();
+            var completed = 0;
             var tasks = Enumerable.Range(0, 3).Select(async i =>
             {
                 using var foundry = smith.CreateFoundry();
                 var workflow = WorkflowForge.CreateWorkflow($"ThrottleFoundry-{_uniqueTestId}-{i}")
                     .AddOperation($"Op-{i}", async (_, ct) =>
                     {
-                        executionOrder.Add(i);
+                        var current = Interlocked.Increment(ref activeCount);
+                        lock (lockObj)
+                        {
+                            if (current > maxObserved)
+                                maxObserved = current;
+                        }
                         await Task.Delay(20, ct);
+                        Interlocked.Decrement(ref activeCount);
                     })
                     .Build();
                 await smith.ForgeAsync(workflow, foundry);
+                Interlocked.Increment(ref completed);
             }).ToArray();
 
             await Task.WhenAll(tasks);
 
-            Assert.Equal(3, executionOrder.Count);
+            Assert.Equal(3, completed);
+            Assert.True(maxObserved <= 1, $"Max concurrent was {maxObserved}, expected <= 1");
         }
 
         [Fact]
@@ -406,12 +417,14 @@ namespace WorkflowForge.Tests.OrchestrationTests
             // Capture args and assert AFTER ForgeAsync: assertions inside event handlers are swallowed
             // by the smith's subscriber-exception isolation and can never fail the test.
             string? failedOperationName = null;
+            Exception? compensationException = null;
             var successCount = -1;
 
             smith.CompensationTriggered += (_, args) =>
             {
                 compensationTriggered = true;
                 failedOperationName = args.FailedOperationName;
+                compensationException = args.Exception;
             };
             smith.CompensationCompleted += (_, args) =>
             {
@@ -428,16 +441,20 @@ namespace WorkflowForge.Tests.OrchestrationTests
 
             Assert.True(compensationTriggered);
             Assert.True(compensationCompleted);
-            Assert.NotNull(failedOperationName);
+            Assert.Equal("FailOp", failedOperationName);
+            Assert.NotNull(compensationException);
+            Assert.Contains("FailOp", compensationException!.Message);
             Assert.True(successCount >= 0);
         }
 
         [Fact]
-        public void ThrowWorkflowForgeException_GivenInvalidOptions()
+        public void ThrowArgumentException_GivenInvalidOptions()
         {
+            // Invalid options surface as ArgumentException with the original message,
+            // matching CreateWorkflow's exemption of ArgumentException
             var options = new WorkflowForgeOptions { MaxConcurrentWorkflows = -1 };
 
-            Assert.Throws<global::WorkflowForge.Exceptions.WorkflowForgeException>(() =>
+            Assert.Throws<ArgumentException>(() =>
                 WorkflowForge.CreateSmith(options: options));
         }
 

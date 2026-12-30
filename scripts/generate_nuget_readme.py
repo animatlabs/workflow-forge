@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import re
 from pathlib import Path
 
 
@@ -72,7 +71,8 @@ def generate_readme(
         content = content.replace("\n\n\n", "\n\n")
 
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(content.rstrip() + "\n", encoding="utf-8")
+    # newline="\n" keeps the output at LF regardless of platform, matching repository normalization.
+    output.write_text(content.rstrip() + "\n", encoding="utf-8", newline="\n")
 
 
 def main() -> None:

@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using WorkflowForge.Abstractions;
+using WorkflowForge.Exceptions;
 
 namespace WorkflowForge.Extensions.Resilience.Abstractions
 {
@@ -80,6 +81,12 @@ namespace WorkflowForge.Extensions.Resilience.Abstractions
                 return Task.FromResult(false);
             }
 
+            if (exception is WorkflowPausedException)
+            {
+                Logger?.LogDebug("Workflow paused, not retrying");
+                return Task.FromResult(false);
+            }
+
             if (RetryPredicate != null && exception != null)
             {
                 bool shouldRetry = RetryPredicate(exception);
@@ -114,6 +121,16 @@ namespace WorkflowForge.Extensions.Resilience.Abstractions
                 {
                     await operation().ConfigureAwait(false);
                     return;
+                }
+                catch (WorkflowPausedException)
+                {
+                    // A pause is control flow, not a failure.
+                    throw;
+                }
+                catch (OperationCanceledException)
+                {
+                    // Cancellation is control flow, not a failure; rethrow without error logging.
+                    throw;
                 }
                 catch (Exception ex)
                 {

@@ -779,12 +779,18 @@ public class WorkflowBuilderShould
             .WithDescription("Test description")
             .WithVersion("1.0.0")
             .AddOperation(new TestOperation());
+        var otherBuilder = WorkflowForge.CreateWorkflow()
+            .WithName("OtherTest")
+            .AddOperation(new TestOperation());
 
-        // Act & Assert
-        Assert.IsType<ReadOnlyCollection<IWorkflowOperation>>(builder.Operations);
-        Assert.NotNull(builder.Name);
-        Assert.NotNull(builder.Description);
-        Assert.NotNull(builder.Version);
+        // Act & Assert - the operations collection rejects mutation
+        var operations = Assert.IsType<ReadOnlyCollection<IWorkflowOperation>>(builder.Operations);
+        Assert.Throws<NotSupportedException>(() => ((ICollection<IWorkflowOperation>)operations).Add(new TestOperation()));
+
+        // Two builders' operation collections are independent
+        Assert.Single(builder.Operations);
+        Assert.Single(otherBuilder.Operations);
+        Assert.NotSame(builder.Operations, otherBuilder.Operations);
     }
 
     #endregion Edge Cases

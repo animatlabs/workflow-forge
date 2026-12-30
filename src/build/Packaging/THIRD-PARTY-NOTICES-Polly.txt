@@ -4,8 +4,8 @@ WorkflowForge.Extensions.Resilience.Polly — third-party notices
 This package redistributes the following libraries in binary form. They are merged into this
 package's assembly at build time and therefore do not appear as NuGet dependencies.
 
-Polly 8.7.0 — BSD 3-Clause License
-Polly.Core 8.7.0 — BSD 3-Clause License
+Polly 8.9.1 — BSD 3-Clause License
+Polly.Core 8.9.1 — BSD 3-Clause License
   Copyright (c) 2015-2024, App vNext
   https://github.com/App-vNext/Polly/blob/main/LICENSE
 

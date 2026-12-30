@@ -79,13 +79,16 @@ public class ExponentialBackoffStrategyFactoryShould
     }
 
     [Fact]
-    public void ReturnZeroDelay_GivenFirstAttempt()
+    public void ReturnBaseDelay_GivenFirstRetryAttempt()
     {
         var strategy = ExponentialBackoffStrategy.Default();
 
         var delay = strategy.GetRetryDelay(1, null);
 
-        Assert.Equal(TimeSpan.Zero, delay);
+        // Default() uses a 100ms base delay; jitter may shrink or grow it but
+        // the first retry must never be immediate.
+        Assert.True(delay > TimeSpan.Zero);
+        Assert.True(delay <= TimeSpan.FromMilliseconds(125));
     }
 
     [Fact]

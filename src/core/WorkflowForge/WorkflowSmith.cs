@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Reflection;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using WorkflowForge.Abstractions;
 using WorkflowForge.Constants;
 using WorkflowForge.Events;
+using WorkflowForge.Exceptions;
 using WorkflowForge.Extensions;
 using WorkflowForge.Loggers;
 using WorkflowForge.Options;
@@ -26,6 +29,8 @@ namespace WorkflowForge
         private readonly WorkflowForgeOptions _options;
         private readonly ISystemTimeProvider _timeProvider;
         private readonly SemaphoreSlim? _concurrencyLimiter;
+        private readonly CancellationTokenSource? _disposeCts;
+        private int _pendingSlotWaits;
         private readonly List<IWorkflowMiddleware> _workflowMiddlewares = new();
         private readonly object _workflowMiddlewareLock = new();
         private IWorkflowMiddleware[]? _cachedWorkflowMiddlewares;
@@ -33,6 +38,7 @@ namespace WorkflowForge
         private static readonly int MaxPoolSize = Environment.ProcessorCount * 2;
         private int _poolCount;
         private volatile bool _disposed;
+        private int _disposeGate;
 
         // ==================================================================================
         // WORKFLOW + COMPENSATION LIFECYCLE EVENTS
@@ -86,6 +92,9 @@ namespace WorkflowForge
                 _concurrencyLimiter = new SemaphoreSlim(
                     _options.MaxConcurrentWorkflows,
                     _options.MaxConcurrentWorkflows);
+                // Cancelling this source releases workflows still queued on the limiter when the
+                // smith is disposed, instead of leaving them waiting forever.
+                _disposeCts = new CancellationTokenSource();
 
                 _logger.LogInformation(
                     "WorkflowSmith initialized with MaxConcurrentWorkflows={MaxConcurrentWorkflows}", _options.MaxConcurrentWorkflows);
@@ -188,7 +197,7 @@ namespace WorkflowForge
             // Apply concurrency throttling if configured
             if (_concurrencyLimiter != null)
             {
-                await _concurrencyLimiter.WaitAsync(cancellationToken).ConfigureAwait(false);
+                await WaitForExecutionSlotAsync(cancellationToken).ConfigureAwait(false);
                 try
                 {
                     await ExecuteWorkflowAsync(workflow, foundry, cancellationToken).ConfigureAwait(false);
@@ -204,6 +213,57 @@ namespace WorkflowForge
             {
                 // No throttling - execute directly
                 await ExecuteWorkflowAsync(workflow, foundry, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        /// <summary>
+        /// Waits for an execution slot on the concurrency limiter. A smith disposed while this
+        /// workflow is still queued surfaces as <see cref="OperationCanceledException"/> rather
+        /// than a bare <see cref="ObjectDisposedException"/> or an abandoned wait.
+        /// </summary>
+        private async Task WaitForExecutionSlotAsync(CancellationToken cancellationToken)
+        {
+            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _disposeCts!.Token);
+
+            // Count the waiter before touching the limiter: Dispose drains this counter, and
+            // incrementing first (then re-checking disposal) closes the race with a Dispose that
+            // runs between the entry check and the wait.
+            Interlocked.Increment(ref _pendingSlotWaits);
+            try
+            {
+                if (_disposed)
+                    throw new OperationCanceledException(cancellationToken);
+
+                await _concurrencyLimiter!.WaitAsync(linkedCts.Token).ConfigureAwait(false);
+            }
+            catch (ObjectDisposedException)
+            {
+                // The limiter was disposed between the entry check and the wait.
+                throw new OperationCanceledException(cancellationToken);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _pendingSlotWaits);
+            }
+        }
+
+        /// <summary>
+        /// Gets the number of workflows currently queued for a concurrency slot.
+        /// </summary>
+        internal int PendingSlotWaits => Volatile.Read(ref _pendingSlotWaits);
+
+        /// <summary>
+        /// Waits until no workflow is queued on the concurrency limiter, so disposal-triggered
+        /// cancellation can reach them first. Disposing a <see cref="SemaphoreSlim"/> orphans
+        /// the cancellation callbacks of its pending waiters, which would leave them waiting
+        /// forever; the wait is bounded and best-effort.
+        /// </summary>
+        private void WaitForQueuedSlotWaitsToDrain()
+        {
+            var deadline = Environment.TickCount + SlotWaitDrainTimeoutMs;
+            while (Volatile.Read(ref _pendingSlotWaits) > 0 && Environment.TickCount - deadline < 0)
+            {
+                Thread.Sleep(10);
             }
         }
 
@@ -237,6 +297,13 @@ namespace WorkflowForge
             // Advanced pattern: use provided foundry and set current workflow
             foundry.SetCurrentWorkflow(workflow);
 
+            var executeStartTime = _timeProvider.UtcNow;
+            var failureHandled = false;
+            // Tracks whether the foundry pipeline was reached during THIS run. Workflow-level
+            // middleware that fails before invoking next() must not drive compensation with
+            // progress left over from an earlier run on a reused foundry.
+            var foundryReachedThisRun = false;
+
             // Build workflow middleware pipeline (Russian Doll pattern)
             Func<Task> workflowExecution = async () =>
             {
@@ -258,6 +325,7 @@ namespace WorkflowForge
                 {
                     // Route execution through foundry pipeline so operation middlewares are applied
                     foundry.ReplaceOperations(workflow.Operations);
+                    foundryReachedThisRun = true;
                     await foundry.ForgeAsync(executionToken).ConfigureAwait(false);
 
                     // Log workflow completion
@@ -278,15 +346,32 @@ namespace WorkflowForge
                             duration));
                     }, "WorkflowCompleted");
                 }
+                catch (OperationCanceledException oce) when (executionToken.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+                {
+                    // The run was stopped by a workflow timeout, not by the caller: side effects
+                    // already forged must be rolled back like any other failure.
+                    failureHandled = true;
+                    await HandleWorkflowFailureAsync(
+                        oce, workflow, foundry, startTime, cancellationToken, foundryReachedThisRun).ConfigureAwait(false);
+                    throw;
+                }
                 catch (OperationCanceledException)
                 {
+                    // Caller-requested cancellation is control flow: it does not compensate, so
+                    // already-forged side effects stay in place and the caller decides next steps.
                     _logger.LogWarning(WorkflowLogMessageConstants.WorkflowExecutionCancelled);
+                    throw;
+                }
+                catch (WorkflowPausedException)
+                {
+                    _logger.LogInformation(WorkflowLogMessageConstants.WorkflowExecutionPaused);
                     throw;
                 }
                 catch (Exception ex)
                 {
+                    failureHandled = true;
                     await HandleWorkflowFailureAsync(
-                        ex, workflow, foundry, startTime, cancellationToken).ConfigureAwait(false);
+                        ex, workflow, foundry, startTime, cancellationToken, foundryReachedThisRun).ConfigureAwait(false);
                     throw;
                 }
             };
@@ -307,27 +392,53 @@ namespace WorkflowForge
                 workflowExecution = () => middleware.ExecuteAsync(workflow, foundry, currentNext, cancellationToken);
             }
 
-            // Execute workflow with middleware pipeline
-            await workflowExecution().ConfigureAwait(false);
+            // Execute workflow with middleware pipeline. Workflow middleware runs OUTSIDE the
+            // inner pipeline, so an exception it throws itself (e.g. a timeout rejection) never
+            // reaches the inner handlers; route it through the same failure path here.
+            try
+            {
+                await workflowExecution().ConfigureAwait(false);
+            }
+            catch (Exception ex) when (!failureHandled && ex is not OperationCanceledException and not WorkflowPausedException)
+            {
+                await HandleWorkflowFailureAsync(
+                    ex, workflow, foundry, executeStartTime, cancellationToken, foundryReachedThisRun).ConfigureAwait(false);
+                throw;
+            }
         }
 
         /// <summary>
         /// Handles workflow failure by logging, firing events, and running compensation.
         /// Throws <see cref="AggregateException"/> if compensation also fails and the foundry options require it.
         /// </summary>
+        /// <param name="ex">The exception that failed the workflow.</param>
+        /// <param name="workflow">The workflow that was being forged.</param>
+        /// <param name="foundry">The foundry the workflow ran on.</param>
+        /// <param name="startTime">When the workflow execution started.</param>
+        /// <param name="cancellationToken">The cancellation token.</param>
+        /// <param name="foundryReachedThisRun">
+        /// Whether the foundry pipeline was reached during this run. When false (workflow-level
+        /// middleware failed before invoking <c>next</c>), no operation was forged by this run and
+        /// compensation must not run: progress properties may still hold indices from an earlier
+        /// run on a reused foundry.
+        /// </param>
         private async Task HandleWorkflowFailureAsync(
             Exception ex,
             IWorkflow workflow,
             IWorkflowFoundry foundry,
             DateTimeOffset startTime,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            bool foundryReachedThisRun)
         {
             var errorProperties = _logger.CreateErrorProperties(ex, "WorkflowExecution");
             _logger.LogError(errorProperties, ex, WorkflowLogMessageConstants.WorkflowExecutionFailed);
 
             // FIRE: WorkflowFailed event
             var duration = _timeProvider.UtcNow - startTime;
-            var failedOperationName = foundry.Properties.TryGetValue(FoundryPropertyKeys.LastFailedName, out var failedNameValue)
+            // LastFailedName is only meaningful when the foundry pipeline ran this run; a
+            // workflow-level middleware failure before next() leaves a prior run's value behind.
+            var failedOperationName = foundryReachedThisRun
+                && foundry.Properties.TryGetValue(FoundryPropertyKeys.LastFailedName, out var failedNameValue)
                 ? failedNameValue?.ToString() ?? FoundryPropertyKeys.UnknownValue
                 : FoundryPropertyKeys.UnknownValue;
             RaiseEvent(() => WorkflowFailed?.Invoke(this, new WorkflowFailedEventArgs(
@@ -339,20 +450,27 @@ namespace WorkflowForge
 
             // Always attempt compensation — the base class no-op handles non-restorable operations
             var lastForgedIndex = -1;
-            if (foundry is WorkflowFoundry workflowFoundry && workflowFoundry.LastCompletedIndex >= 0)
+            if (foundryReachedThisRun)
             {
-                lastForgedIndex = workflowFoundry.LastCompletedIndex;
-            }
-            else if (foundry.Properties.TryGetValue(FoundryPropertyKeys.LastCompletedIndex, out var lastCompletedValue)
-                && lastCompletedValue is int completedIndex)
-            {
-                lastForgedIndex = completedIndex;
+                if (foundry is WorkflowFoundry workflowFoundry)
+                {
+                    // The foundry resets its live index when its run starts, so this value only
+                    // covers operations this run forged.
+                    lastForgedIndex = workflowFoundry.LastCompletedIndex;
+                }
+                else if (foundry.Properties.TryGetValue(FoundryPropertyKeys.LastCompletedIndex, out var lastCompletedValue)
+                    && lastCompletedValue is int completedIndex)
+                {
+                    lastForgedIndex = completedIndex;
+                }
             }
 
             var compensationErrors = await CompensateForgedOperationsAsync(
                 workflow.Operations,
                 lastForgedIndex,
                 foundry,
+                failedOperationName,
+                ex,
                 cancellationToken).ConfigureAwait(false);
 
             if (compensationErrors.Count > 0 && (foundry.Options.FailFastCompensation || foundry.Options.ThrowOnCompensationError))
@@ -382,7 +500,7 @@ namespace WorkflowForge
                 properties,                                         // Isolated properties
                 logger ?? _logger,                                  // Logger (override or use smith's)
                 serviceProvider ?? _serviceProvider,                // ServiceProvider (override or use smith's)
-                options: _options);                                 // Share options reference
+                options: _options);                                 // Options are cloned per foundry
         }
 
         /// <inheritdoc />
@@ -415,12 +533,15 @@ namespace WorkflowForge
             if (data == null)
                 throw new ArgumentNullException(nameof(data));
 
+            // The dictionary belongs to the caller and stays observable after the run, so the
+            // foundry must not clear it when the lease ends.
             return new WorkflowFoundry(
                 Guid.NewGuid(),
                 data,
                 logger ?? _logger,
                 serviceProvider ?? _serviceProvider,
-                options: _options);
+                options: _options,
+                ownsProperties: false);
         }
 
         /// <summary>
@@ -429,11 +550,15 @@ namespace WorkflowForge
         /// <param name="operations">The list of all operations.</param>
         /// <param name="lastForgedIndex">The index of the last successfully forged operation.</param>
         /// <param name="foundry">The workflow foundry.</param>
+        /// <param name="failedOperationName">The name of the operation that failed this run.</param>
+        /// <param name="failureException">The exception that triggered compensation.</param>
         /// <param name="cancellationToken">The cancellation token.</param>
         private async Task<IReadOnlyList<Exception>> CompensateForgedOperationsAsync(
             IReadOnlyList<IWorkflowOperation> operations,
             int lastForgedIndex,
             IWorkflowFoundry foundry,
+            string failedOperationName,
+            Exception? failureException,
             CancellationToken cancellationToken)
         {
             if (lastForgedIndex < 0)
@@ -452,12 +577,14 @@ namespace WorkflowForge
                 foundry,
                 _timeProvider.UtcNow,
                 "Operation failed, initiating compensation",
-                lastForgedIndex < operations.Count ? operations[lastForgedIndex].Name : FoundryPropertyKeys.UnknownValue,
-                null)), "CompensationTriggered");
+                failedOperationName,
+                failureException)), "CompensationTriggered");
 
             int successCount = 0;
             int failureCount = 0;
             var compensationStartTime = _timeProvider.UtcNow;
+            var compensatedIndices = new List<int>();
+            foundry.Properties.TryRemove(FoundryPropertyKeys.PersistenceResumeBlockedReason, out _);
 
             // Compensate in reverse order
             for (int i = lastForgedIndex; i >= 0; i--)
@@ -502,6 +629,10 @@ namespace WorkflowForge
                         restoreDuration)), "OperationRestoreCompleted");
 
                     successCount++;
+                    if (OperationUsesCustomRestore(operation))
+                    {
+                        compensatedIndices.Add(i);
+                    }
                 }
                 catch (NotSupportedException)
                 {
@@ -540,6 +671,28 @@ namespace WorkflowForge
 
             var totalCompensationDuration = _timeProvider.UtcNow - compensationStartTime;
 
+            // Steps past this run's progress may still be marked as undone by an earlier run. Keep those marks.
+            if (foundry.Properties.TryGetValue(FoundryPropertyKeys.PersistenceCompensatedIndices, out var earlier)
+                && earlier is IEnumerable<int> earlierIndices)
+            {
+                compensatedIndices.AddRange(earlierIndices.Where(index => index > lastForgedIndex));
+            }
+
+            if (compensatedIndices.Count > 0)
+            {
+                foundry.Properties[FoundryPropertyKeys.PersistenceCompensatedIndices] = compensatedIndices;
+            }
+            else
+            {
+                foundry.Properties.TryRemove(FoundryPropertyKeys.PersistenceCompensatedIndices, out _);
+            }
+
+            if (failureCount > 0)
+            {
+                foundry.Properties[FoundryPropertyKeys.PersistenceResumeBlockedReason] =
+                    "Compensation failed for one or more operations; resume is not safe until state is corrected.";
+            }
+
             // FIRE: CompensationCompleted event
             RaiseEvent(() => CompensationCompleted?.Invoke(this, new CompensationCompletedEventArgs(
                 foundry,
@@ -563,6 +716,56 @@ namespace WorkflowForge
         private static bool GetFailFastCompensation(IWorkflowFoundry foundry)
         {
             return foundry.Options.FailFastCompensation;
+        }
+
+        private static readonly ConcurrentDictionary<Type, bool> CustomRestoreOverrideCache = new();
+
+        /// <summary>Upper bound for how long disposal waits for queued limiter waiters to observe cancellation.</summary>
+        private const int SlotWaitDrainTimeoutMs = 5000;
+
+        private static bool OperationUsesCustomRestore(IWorkflowOperation operation)
+        {
+            return CustomRestoreOverrideCache.GetOrAdd(operation.GetType(), static type =>
+            {
+                try
+                {
+                    var method = type.GetMethod(
+                        nameof(IWorkflowOperation.RestoreAsync),
+                        new[] { typeof(object), typeof(IWorkflowFoundry), typeof(CancellationToken) });
+                    if (method == null)
+                    {
+                        return true; // Direct interface implementors own their RestoreAsync.
+                    }
+
+                    if (method.DeclaringType == typeof(Operations.WorkflowOperationBase))
+                    {
+                        return false; // The untyped base no-op restore.
+                    }
+
+                    // For typed operations the object-signature RestoreAsync is a sealed adapter
+                    // declared on the closed generic base, so it never matches the untyped base
+                    // above and would classify every typed operation as compensation-implementing.
+                    // Probe the typed RestoreAsync(TOutput, ...) on the operation's own type
+                    // instead: when the user did not override it, the restore is the base no-op
+                    // and nothing was undone.
+                    var declaringType = method.DeclaringType;
+                    if (declaringType != null
+                        && declaringType.IsGenericType
+                        && declaringType.GetGenericTypeDefinition() == typeof(Operations.WorkflowOperationBase<,>))
+                    {
+                        var typedMethod = type.GetMethod(
+                            nameof(IWorkflowOperation.RestoreAsync),
+                            new[] { declaringType.GetGenericArguments()[1], typeof(IWorkflowFoundry), typeof(CancellationToken) });
+                        return typedMethod != null && typedMethod.DeclaringType != declaringType;
+                    }
+
+                    return true;
+                }
+                catch (AmbiguousMatchException)
+                {
+                    return true; // Ambiguous probe: prefer over-marking to skipping a real restore.
+                }
+            });
         }
 
         private IWorkflowFoundry CreateFoundryFor(IWorkflow workflow)
@@ -626,12 +829,23 @@ namespace WorkflowForge
         /// </summary>
         public void Dispose()
         {
-            if (_disposed)
+            // Interlocked gate: two concurrent Dispose calls must not both proceed past the
+            // check and dispose user middleware twice.
+            if (Interlocked.Exchange(ref _disposeGate, 1) == 1)
                 return;
             _disposed = true;
             _logger.LogTrace("WorkflowSmith disposal initiated");
 
+            // Release workflows still queued on the limiter before tearing it down, so they
+            // observe cancellation instead of waiting on a disposed semaphore.
+            try
+            { _disposeCts?.Cancel(); }
+            catch (ObjectDisposedException) { /* Already disposed */ }
+
+            WaitForQueuedSlotWaitsToDrain();
+
             _concurrencyLimiter?.Dispose();
+            _disposeCts?.Dispose();
 
             DrainFoundryPool();
 
@@ -646,10 +860,12 @@ namespace WorkflowForge
 
             // Take the same lock every other access to _workflowMiddlewares uses, to avoid a
             // torn read / "collection modified" if AddWorkflowMiddleware runs concurrently.
+            // The smith does not take ownership of caller-supplied workflow middleware, matching
+            // the foundry's operation-middleware contract. Just drop the references.
             lock (_workflowMiddlewareLock)
             {
-                foreach (var middleware in _workflowMiddlewares)
-                    (middleware as IDisposable)?.Dispose();
+                _workflowMiddlewares.Clear();
+                _cachedWorkflowMiddlewares = null;
             }
 
             GC.SuppressFinalize(this);

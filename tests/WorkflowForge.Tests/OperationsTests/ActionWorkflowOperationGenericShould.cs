@@ -98,6 +98,7 @@ public class ActionWorkflowOperationGenericShould
         var operation = new ActionWorkflowOperation<string>("Test", action);
         var foundry = new Mock<IWorkflowFoundry>().Object;
 
+        // Contract: a null restoreFunc is a no-op restore that must not throw.
         await operation.RestoreAsync("output", foundry);
     }
 

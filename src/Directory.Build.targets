@@ -1,0 +1,4 @@
+<Project>
+  <!-- Imported after the project body so GenerateDocumentationFile set in the csproj is visible. -->
+  <Import Project="build\Documentation\EnforcePublicXmlDocs.props" />
+</Project>

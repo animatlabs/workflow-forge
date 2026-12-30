@@ -70,13 +70,13 @@ public class FixedIntervalStrategyFactoryShould
     }
 
     [Fact]
-    public void ReturnZeroDelay_GivenFirstAttempt()
+    public void ReturnIntervalDelay_GivenFirstRetryAttempt()
     {
         var strategy = FixedIntervalStrategy.Default();
 
         var delay = strategy.GetRetryDelay(1, null);
 
-        Assert.Equal(TimeSpan.Zero, delay);
+        Assert.Equal(TimeSpan.FromSeconds(1), delay);
     }
 
     [Fact]

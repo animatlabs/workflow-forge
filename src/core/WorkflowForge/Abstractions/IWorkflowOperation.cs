@@ -42,7 +42,6 @@ namespace WorkflowForge.Abstractions
         /// <param name="cancellationToken">The cancellation token for cooperative cancellation.</param>
         /// <returns>A task representing the asynchronous operation with optional output data.</returns>
         /// <exception cref="ArgumentNullException">Thrown when foundry is null.</exception>
-        /// <exception cref="ObjectDisposedException">Thrown when the operation has been disposed.</exception>
         Task<object?> ForgeAsync(object? inputData, IWorkflowFoundry foundry, CancellationToken cancellationToken = default);
 
         /// <summary>
@@ -54,7 +53,6 @@ namespace WorkflowForge.Abstractions
         /// <param name="cancellationToken">The cancellation token for cooperative cancellation.</param>
         /// <returns>A task representing the asynchronous restoration.</returns>
         /// <exception cref="ArgumentNullException">Thrown when foundry is null.</exception>
-        /// <exception cref="ObjectDisposedException">Thrown when the operation has been disposed.</exception>
         Task RestoreAsync(object? outputData, IWorkflowFoundry foundry, CancellationToken cancellationToken = default);
     }
 
@@ -74,7 +72,6 @@ namespace WorkflowForge.Abstractions
         /// <param name="cancellationToken">The cancellation token for cooperative cancellation.</param>
         /// <returns>A task representing the asynchronous operation with typed output data.</returns>
         /// <exception cref="ArgumentNullException">Thrown when foundry is null.</exception>
-        /// <exception cref="ObjectDisposedException">Thrown when the operation has been disposed.</exception>
         Task<TOutput> ForgeAsync(TInput inputData, IWorkflowFoundry foundry, CancellationToken cancellationToken = default);
 
         /// <summary>
@@ -85,7 +82,6 @@ namespace WorkflowForge.Abstractions
         /// <param name="cancellationToken">The cancellation token for cooperative cancellation.</param>
         /// <returns>A task representing the asynchronous restoration.</returns>
         /// <exception cref="ArgumentNullException">Thrown when foundry is null.</exception>
-        /// <exception cref="ObjectDisposedException">Thrown when the operation has been disposed.</exception>
         Task RestoreAsync(TOutput outputData, IWorkflowFoundry foundry, CancellationToken cancellationToken = default);
     }
 }

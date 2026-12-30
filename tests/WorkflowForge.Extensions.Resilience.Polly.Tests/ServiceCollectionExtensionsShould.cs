@@ -230,4 +230,70 @@ public class ServiceCollectionExtensionsShould
 
         Assert.Equal("PollyNoStrategies", middleware.Name);
     }
+
+    [Fact]
+    public void ThrowInvalidOperationException_GivenAddWorkflowForgePollyWithInvalidOptions()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IWorkflowForgeLogger>(TestNullLogger.Instance);
+
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            services.AddWorkflowForgePolly(opts => opts.Retry.MaxRetryAttempts = -1));
+
+        Assert.Contains("MaxRetryAttempts", ex.Message);
+    }
+
+    [Fact]
+    public void ThrowInvalidOperationException_GivenAddWorkflowForgePollyWithInvalidConfigurationValues()
+    {
+        var configData = new Dictionary<string, string?>
+        {
+            ["WorkflowForge:Invalid:Polly:Retry:BaseDelay"] = "00:15:00"
+        };
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(configData)
+            .Build();
+
+        var services = new ServiceCollection();
+        services.AddSingleton<IWorkflowForgeLogger>(TestNullLogger.Instance);
+
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            services.AddWorkflowForgePolly(configuration, "WorkflowForge:Invalid:Polly"));
+
+        Assert.Contains("BaseDelay", ex.Message);
+    }
+
+    [Fact]
+    public void RegisterSingletonMiddlewareAndStrategy_GivenAddWorkflowForgePolly()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IWorkflowForgeLogger>(TestNullLogger.Instance);
+
+        services.AddWorkflowForgePolly();
+
+        using var provider = services.BuildServiceProvider();
+
+        // Circuit-breaker state only accumulates on a shared pipeline instance,
+        // so both registrations must be singletons.
+        Assert.Same(provider.GetRequiredService<PollyMiddleware>(), provider.GetRequiredService<PollyMiddleware>());
+        Assert.Same(provider.GetRequiredService<IWorkflowResilienceStrategy>(), provider.GetRequiredService<IWorkflowResilienceStrategy>());
+    }
+
+    [Fact]
+    public void UseTheRegisteredOptionsInstance_GivenAddWorkflowForgePolly()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IWorkflowForgeLogger>(TestNullLogger.Instance);
+        services.AddSingleton(new PollyMiddlewareOptions { Enabled = false });
+
+        // The configure action mutates a fresh instance, but TryAdd semantics keep
+        // the pre-registered one; the middleware must be built from the
+        // DI-resolved options, not the closure.
+        services.AddWorkflowForgePolly(opts => opts.Enabled = true);
+
+        using var provider = services.BuildServiceProvider();
+        var middleware = provider.GetRequiredService<PollyMiddleware>();
+
+        Assert.Equal("PollyDisabled", middleware.Name);
+    }
 }

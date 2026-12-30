@@ -1,6 +1,6 @@
 # WorkflowForge comparative benchmarks
 
-**Last updated:** September 2026
+**Last updated:** September 2026 (results from the 2.2.0 release run; 2.3.0 numbers publish after the 2.3.0 release run)
 
 Head-to-head numbers: **WorkflowForge** vs **Workflow Core** vs **Elsa Workflows** on the same logical scenarios, each written the way that library expects.
 
@@ -22,7 +22,7 @@ Head-to-head numbers: **WorkflowForge** vs **Workflow Core** vs **Elsa Workflows
 | 6 | Error handling | Exceptions and recovery paths | **18–133×** faster (69μs vs 1,225–9,249μs) |
 | 7 | Creation overhead | Instantiation cost only | **2–3×** faster vs Workflow Core (18μs vs 46μs); Elsa ~4μs |
 | 8 | Complete lifecycle | Create, execute, tear down | Workflow Core omitted (see exclusions doc). **69×** faster than Elsa (108μs vs 7,464μs) |
-| 9 | State machine workflow | 25 conditional transitions | **289–584×** faster (59μs vs 17,133–34,627μs) |
+| 9 | State transitions (counted loop) | 25 repeated transitions | **289–584×** faster (59μs vs 17,133–34,627μs) |
 | 10 | Long running workflow | Multi-phase run with one delay | Delay-bound (~72ms); memory advantage dominates |
 | 11 | Parallel scaling | 16 operations in parallel | **44–444×** faster (50μs vs 2,214–22,285μs) |
 | 12 | Event-driven workflow | Event-triggered execution | **1–3×** faster than Elsa on execution; large memory gap |
@@ -30,30 +30,31 @@ Head-to-head numbers: **WorkflowForge** vs **Workflow Core** vs **Elsa Workflows
 ## Running
 
 ```bash
-dotnet run --project src/benchmarks/WorkflowForge.Benchmarks --configuration Release -f net10.0
 dotnet run --project src/benchmarks/WorkflowForge.Benchmarks.Comparative --configuration Release -f net10.0
 ```
 
+`dotnet run` accepts a single `-f`; run once per target framework (`-f net48`, `-f net8.0`, `-f net10.0`) for full coverage.
+
 Artifacts land under `BenchmarkDotNet.Artifacts/`.
 
-Single scenario:
+Single scenario (by name):
 
 ```bash
-dotnet run -c Release --filter *Scenario1*
+dotnet run -c Release -- scenario1
 ```
 
-Smoke run:
+All scenarios:
 
 ```bash
-dotnet run -c Release --job short
+dotnet run -c Release
 ```
 
 Reports sit in `BenchmarkDotNet.Artifacts/results/` and per-scenario folders.
 
 ## Headline results
 
-- **2–583×** faster execution across the 12 scenarios in these runs
-- **2–533×** lower allocation where we measured allocations
+- **2–583×** faster execution across the 12 scenarios in these runs (peak: state transitions vs Elsa)
+- **1–533×** lower allocation where we measured allocations
 - WorkflowForge stayed in the microsecond band while several competitors sat in milliseconds
 
 ### Why WorkflowForge reads faster here

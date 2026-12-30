@@ -1,10 +1,15 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using WorkflowForge.Abstractions;
+using WorkflowForge.Constants;
 using WorkflowForge.Events;
+using WorkflowForge.Exceptions;
+using WorkflowForge.Extensions;
+using WorkflowForge.Middleware;
 using WorkflowForge.Options;
 using WorkflowForge.Services;
 
@@ -24,8 +29,9 @@ namespace WorkflowForge.Testing
     /// <code>
     /// var foundry = new FakeWorkflowFoundry();
     /// var operation = new MyCustomOperation();
+    /// foundry.AddOperation(operation);
     ///
-    /// var result = await operation.ForgeAsync(inputData, foundry, CancellationToken.None);
+    /// await foundry.ForgeAsync();
     ///
     /// Assert.Contains(operation, foundry.ExecutedOperations);
     /// Assert.Equal(expectedValue, foundry.Properties["key"]);
@@ -34,11 +40,16 @@ namespace WorkflowForge.Testing
     /// </remarks>
     public class FakeWorkflowFoundry : IWorkflowFoundry
     {
+        private readonly object _sync = new object();
         private readonly List<IWorkflowOperation> _operations = new List<IWorkflowOperation>();
         private readonly List<IWorkflowOperationMiddleware> _middlewares = new List<IWorkflowOperationMiddleware>();
         private readonly List<IWorkflowOperation> _executedOperations = new List<IWorkflowOperation>();
-        private readonly FoundryServices _services = new();
-        private bool _disposed;
+        private readonly FoundryServices _services;
+        private readonly OperationMiddlewarePipelineState _middlewarePipelineState = new();
+        private int _executionState;
+        private volatile bool _disposed;
+        private volatile bool _isFrozen;
+        private IWorkflowForgeLogger _logger;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="FakeWorkflowFoundry"/> class.
@@ -47,7 +58,8 @@ namespace WorkflowForge.Testing
         {
             ExecutionId = Guid.NewGuid();
             Properties = new ConcurrentDictionary<string, object?>();
-            Logger = TestNullLogger.Instance;
+            _logger = TestNullLogger.Instance;
+            _services = new FoundryServices(_logger);
             Options = new WorkflowForgeOptions();
         }
 
@@ -64,7 +76,15 @@ namespace WorkflowForge.Testing
         public IWorkflow? CurrentWorkflow { get; private set; }
 
         /// <inheritdoc />
-        public IWorkflowForgeLogger Logger { get; set; }
+        public IWorkflowForgeLogger Logger
+        {
+            get => _logger;
+            set
+            {
+                _logger = value ?? TestNullLogger.Instance;
+                _services.SetLogger(_logger);
+            }
+        }
 
         /// <inheritdoc />
         public WorkflowForgeOptions Options { get; set; }
@@ -73,23 +93,41 @@ namespace WorkflowForge.Testing
         public IServiceProvider? ServiceProvider { get; set; }
 
         /// <inheritdoc />
-        public bool IsFrozen { get; private set; }
+        public bool IsFrozen => _isFrozen;
 
         /// <summary>
         /// Gets the list of operations that have been added to this foundry.
         /// </summary>
-        public IReadOnlyList<IWorkflowOperation> Operations => _operations.AsReadOnly();
+        public IReadOnlyList<IWorkflowOperation> Operations
+        {
+            get
+            {
+                lock (_sync) { return _operations.ToArray(); }
+            }
+        }
 
         /// <summary>
         /// Gets the list of middleware that have been added to this foundry.
         /// </summary>
-        public IReadOnlyList<IWorkflowOperationMiddleware> Middlewares => _middlewares.AsReadOnly();
+        public IReadOnlyList<IWorkflowOperationMiddleware> Middlewares
+        {
+            get
+            {
+                lock (_sync) { return _middlewares.ToArray(); }
+            }
+        }
 
         /// <summary>
         /// Gets the list of operations that were executed during <see cref="ForgeAsync"/>.
         /// Use this for assertions in tests.
         /// </summary>
-        public IReadOnlyList<IWorkflowOperation> ExecutedOperations => _executedOperations.AsReadOnly();
+        public IReadOnlyList<IWorkflowOperation> ExecutedOperations
+        {
+            get
+            {
+                lock (_sync) { return _executedOperations.ToArray(); }
+            }
+        }
 
         /// <inheritdoc />
         public event EventHandler<OperationStartedEventArgs>? OperationStarted;
@@ -113,7 +151,11 @@ namespace WorkflowForge.Testing
             ThrowIfDisposed();
             if (operation == null)
                 throw new ArgumentNullException(nameof(operation));
-            _operations.Add(operation);
+            lock (_sync)
+            {
+                ThrowIfFrozen();
+                _operations.Add(operation);
+            }
         }
 
         /// <inheritdoc />
@@ -122,7 +164,11 @@ namespace WorkflowForge.Testing
             ThrowIfDisposed();
             if (middleware == null)
                 throw new ArgumentNullException(nameof(middleware));
-            _middlewares.Add(middleware);
+            lock (_sync)
+            {
+                ThrowIfFrozen();
+                _middlewares.Add(middleware);
+            }
         }
 
         /// <inheritdoc />
@@ -143,54 +189,175 @@ namespace WorkflowForge.Testing
             ThrowIfDisposed();
             if (operations == null)
                 throw new ArgumentNullException(nameof(operations));
-            _operations.Clear();
-            foreach (var operation in operations)
+            lock (_sync)
             {
-                _operations.Add(operation);
+                ThrowIfFrozen();
+                _operations.Clear();
+                foreach (var operation in operations)
+                {
+                    _operations.Add(operation);
+                }
             }
         }
 
         /// <inheritdoc />
         /// <remarks>
         /// This fake implementation executes all operations sequentially and tracks them
-        /// in <see cref="ExecutedOperations"/> for assertions.
+        /// in <see cref="ExecutedOperations"/> for assertions. Middleware registered via
+        /// <see cref="AddMiddleware"/> runs around every operation with the same semantics
+        /// as the production foundry: the first middleware added is the outermost layer,
+        /// and a middleware that does not invoke <c>next</c> short-circuits the operation.
+        /// Execution-progress properties (<c>CurrentOperationIndex</c>, <c>LastCompleted*</c>,
+        /// <c>LastFailed*</c>) are written and cleared exactly like the production foundry.
         /// </remarks>
         public async Task ForgeAsync(CancellationToken cancellationToken = default)
         {
             ThrowIfDisposed();
-            IsFrozen = true;
+            if (Interlocked.Exchange(ref _executionState, 1) == 1)
+            {
+                throw new InvalidOperationException("Foundry is already executing.");
+            }
+
+            IWorkflowOperation[] operationsSnapshot;
+            IWorkflowOperationMiddleware[] middlewareSnapshot;
+            lock (_sync)
+            {
+                _isFrozen = true;
+                // Snapshot once per run, mirroring the production foundry's per-run snapshot.
+                operationsSnapshot = _operations.ToArray();
+                middlewareSnapshot = _middlewares.ToArray();
+            }
 
             try
             {
+
+                var shouldAggregate = Options.ContinueOnError;
+                var errors = shouldAggregate ? new List<Exception>() : null;
+
+                // Progress from an earlier run must not survive into this run.
+                ClearProgressProperties();
+
                 object? previousOutput = null;
 
-                foreach (var operation in _operations)
+                for (int i = 0; i < operationsSnapshot.Length; i++)
                 {
+                    var operation = operationsSnapshot[i];
                     cancellationToken.ThrowIfCancellationRequested();
 
                     var startTime = DateTime.UtcNow;
-                    RaiseOperationStarted(operation, previousOutput);
+                    var operationInput = previousOutput;
+                    RaiseOperationStarted(operation, operationInput);
+                    Properties[FoundryPropertyKeys.CurrentOperationIndex] = i;
 
                     try
                     {
-                        previousOutput = await operation.ForgeAsync(previousOutput, this, cancellationToken)
+                        var result = await ForgeOperationAsync(operation, operationInput, middlewareSnapshot, cancellationToken)
                             .ConfigureAwait(false);
-                        _executedOperations.Add(operation);
+                        previousOutput = ApplyOutputChaining(operationInput, result);
+                        lock (_sync)
+                        {
+                            _executedOperations.Add(operation);
+                        }
+
+                        Properties[string.Format(FoundryPropertyKeys.OperationOutputFormat, i, operation.Name)] = result;
+                        Properties[FoundryPropertyKeys.LastCompletedIndex] = i;
+                        Properties[FoundryPropertyKeys.LastCompletedName] = operation.Name;
+                        Properties[FoundryPropertyKeys.LastCompletedId] = operation.Id;
                         var duration = DateTime.UtcNow - startTime;
-                        RaiseOperationCompleted(operation, previousOutput, previousOutput, duration);
+                        RaiseOperationCompleted(operation, operationInput, result, duration);
                     }
-                    catch (Exception ex) when (!(ex is OperationCanceledException))
+                    catch (Exception ex) when (ex is not OperationCanceledException and not WorkflowPausedException)
                     {
+                        Properties[FoundryPropertyKeys.LastFailedIndex] = i;
+                        Properties[FoundryPropertyKeys.LastFailedName] = operation.Name;
+                        Properties[FoundryPropertyKeys.LastFailedId] = operation.Id;
                         var duration = DateTime.UtcNow - startTime;
-                        RaiseOperationFailed(operation, previousOutput, ex, duration);
+                        RaiseOperationFailed(operation, operationInput, ex, duration);
+
+                        if (errors != null)
+                        {
+                            errors.Add(ex);
+                            continue;
+                        }
+
                         throw;
                     }
+                }
+
+                if (errors != null && errors.Count > 0)
+                {
+                    throw new AggregateException("One or more operations failed during execution.", errors);
                 }
             }
             finally
             {
-                IsFrozen = false;
+                lock (_sync)
+                {
+                    _isFrozen = false;
+                }
+
+                Interlocked.Exchange(ref _executionState, 0);
             }
+        }
+
+        /// <summary>
+        /// Removes the progress keys a previous run of this foundry may have left behind, mirroring
+        /// the production foundry's run prologue.
+        /// </summary>
+        private void ClearProgressProperties()
+        {
+            Properties.TryRemove(FoundryPropertyKeys.LastCompletedIndex, out _);
+            Properties.TryRemove(FoundryPropertyKeys.LastCompletedName, out _);
+            Properties.TryRemove(FoundryPropertyKeys.LastCompletedId, out _);
+            Properties.TryRemove(FoundryPropertyKeys.LastFailedIndex, out _);
+            Properties.TryRemove(FoundryPropertyKeys.LastFailedName, out _);
+            Properties.TryRemove(FoundryPropertyKeys.LastFailedId, out _);
+            Properties.TryRemove(FoundryPropertyKeys.CurrentOperationIndex, out _);
+
+            Properties.TryRemove(FoundryPropertyKeys.ErrorMessage, out _);
+            Properties.TryRemove(FoundryPropertyKeys.ErrorType, out _);
+            Properties.TryRemove(FoundryPropertyKeys.ErrorException, out _);
+            Properties.TryRemove(FoundryPropertyKeys.ErrorTimestamp, out _);
+            Properties.TryRemove(FoundryPropertyKeys.ErrorStackTrace, out _);
+
+            Properties.TryRemove(FoundryPropertyKeys.WorkflowTimedOut, out _);
+            Properties.TryRemove(FoundryPropertyKeys.WorkflowTimeoutDuration, out _);
+            Properties.TryRemove(FoundryPropertyKeys.WorkflowTimeoutCancellationToken, out _);
+            Properties.TryRemove(FoundryPropertyKeys.OperationTimedOut, out _);
+            Properties.TryRemove(FoundryPropertyKeys.OperationTimeoutDuration, out _);
+
+            var timeoutKeys = Properties.Keys
+                .Where(key => key.StartsWith("Operation.", StringComparison.Ordinal)
+                    && key.EndsWith(".Timeout", StringComparison.Ordinal))
+                .ToArray();
+            foreach (var key in timeoutKeys)
+            {
+                Properties.TryRemove(key, out _);
+            }
+        }
+
+        private object? ApplyOutputChaining(object? inputData, object? result)
+        {
+            return Options.EnableOutputChaining ? result : inputData;
+        }
+
+        /// <summary>
+        /// Forges a single operation directly, or through the shared middleware pipeline when
+        /// middleware is registered, so the fake's execution semantics match production.
+        /// </summary>
+        private Task<object?> ForgeOperationAsync(
+            IWorkflowOperation operation,
+            object? inputData,
+            IWorkflowOperationMiddleware[] middlewareSnapshot,
+            CancellationToken cancellationToken)
+        {
+            if (middlewareSnapshot.Length == 0)
+            {
+                return operation.ForgeAsync(inputData, this, cancellationToken);
+            }
+
+            _middlewarePipelineState.Initialize(this, operation, inputData, middlewareSnapshot);
+            return _middlewarePipelineState.InvokeAsync(cancellationToken);
         }
 
         /// <summary>
@@ -206,9 +373,17 @@ namespace WorkflowForge.Testing
 
             if (disposing)
             {
-                _operations.Clear();
-                _middlewares.Clear();
+                lock (_sync)
+                {
+                    _operations.Clear();
+                    _middlewares.Clear();
+                }
+
                 _services.DisposeAll();
+                Properties.Clear();
+                OperationStarted = null;
+                OperationCompleted = null;
+                OperationFailed = null;
                 _disposed = true;
             }
         }
@@ -225,15 +400,24 @@ namespace WorkflowForge.Testing
         /// and disposes everything registered on <see cref="Services"/>. Caller-supplied operations
         /// and middleware are not disposed. Call this between test cases.
         /// </summary>
+        /// <exception cref="ObjectDisposedException">Thrown when the foundry has been disposed.</exception>
+        /// <exception cref="InvalidOperationException">Thrown while the foundry is executing a run.</exception>
         public void Reset()
         {
-            _executedOperations.Clear();
-            _operations.Clear();
-            _middlewares.Clear();
+            ThrowIfDisposed();
+            ThrowIfFrozen();
+
+            lock (_sync)
+            {
+                _executedOperations.Clear();
+                _operations.Clear();
+                _middlewares.Clear();
+                _isFrozen = false;
+            }
+
             _services.DisposeAll();
             Properties.Clear();
             CurrentWorkflow = null;
-            IsFrozen = false;
         }
 
         /// <summary>
@@ -245,7 +429,10 @@ namespace WorkflowForge.Testing
         {
             if (operation == null)
                 throw new ArgumentNullException(nameof(operation));
-            _executedOperations.Add(operation);
+            lock (_sync)
+            {
+                _executedOperations.Add(operation);
+            }
         }
 
         private void ThrowIfDisposed()
@@ -254,19 +441,48 @@ namespace WorkflowForge.Testing
                 throw new ObjectDisposedException(nameof(FakeWorkflowFoundry));
         }
 
+        private void ThrowIfFrozen()
+        {
+            if (IsFrozen)
+            {
+                throw new InvalidOperationException("Foundry pipeline is frozen during execution.");
+            }
+        }
+
         private void RaiseOperationStarted(IWorkflowOperation operation, object? inputData)
         {
-            OperationStarted?.Invoke(this, new OperationStartedEventArgs(operation, this, inputData));
+            try
+            {
+                OperationStarted?.Invoke(this, new OperationStartedEventArgs(operation, this, inputData));
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(Logger.CreateErrorProperties(ex, "OperationStarted"), ex, "OperationStarted event handler error");
+            }
         }
 
         private void RaiseOperationCompleted(IWorkflowOperation operation, object? inputData, object? result, TimeSpan duration)
         {
-            OperationCompleted?.Invoke(this, new OperationCompletedEventArgs(operation, this, inputData, result, duration));
+            try
+            {
+                OperationCompleted?.Invoke(this, new OperationCompletedEventArgs(operation, this, inputData, result, duration));
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(Logger.CreateErrorProperties(ex, "OperationCompleted"), ex, "OperationCompleted event handler error");
+            }
         }
 
         private void RaiseOperationFailed(IWorkflowOperation operation, object? inputData, Exception exception, TimeSpan duration)
         {
-            OperationFailed?.Invoke(this, new OperationFailedEventArgs(operation, this, inputData, exception, duration));
+            try
+            {
+                OperationFailed?.Invoke(this, new OperationFailedEventArgs(operation, this, inputData, exception, duration));
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(Logger.CreateErrorProperties(ex, "OperationFailed"), ex, "OperationFailed event handler error");
+            }
         }
     }
 

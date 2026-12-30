@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import csv
 import json
-import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -89,7 +88,7 @@ SCENARIO_NAMES = {
     6: "Error Handling",
     7: "Creation Overhead",
     8: "Complete Lifecycle",
-    9: "State Machine (25)",
+    9: "State Transitions (25)",
     10: "Long Running*",
     11: "Parallel (16 ops)",
     12: "Event-Driven*",
@@ -263,7 +262,6 @@ def extract_comparative() -> dict[str, Any]:
         rows = load_scenario_rows(n)
         canon = CANONICAL[n]
         scen: dict[str, Any] = {"canonical": {}, "sweeps": {}}
-        delay_bound = n in (10, 12)
 
         for rt_key, rt in [("net10", RUNTIME_NET10), ("net8", RUNTIME_NET8), ("net48", RUNTIME_NET48)]:
             wf = get_measurement(rows, rt, canon, "wf")
@@ -324,8 +322,6 @@ def render_benchmark_data_md(comp: dict[str, Any]) -> str:
         wf = format_time_us(c["wf_us"], n in (10, 12))
         wc = format_time_us(c["wc_us"], n in (10, 12)) if c["wc_us"] else "N/A"
         elsa = format_time_us(c["elsa_us"], n in (10, 12)) if c["elsa_us"] else "N/A"
-        if n == 8 and c["wc_us"] is None:
-            wc = "N/A"
         adv = speed_range(c["wf_us"], c["wc_us"], c["elsa_us"])
         lines.append(f"| {n} | {SCENARIO_NAMES[n]} | {wf} | {wc} | {elsa} | {adv} |")
 
@@ -346,8 +342,6 @@ def render_benchmark_data_md(comp: dict[str, Any]) -> str:
         wf = format_time_us(c["wf_us"], n in (10, 12))
         wc = format_time_us(c["wc_us"], n in (10, 12)) if c["wc_us"] else "N/A"
         elsa = format_time_us(c["elsa_us"], n in (10, 12)) if c["elsa_us"] else "N/A"
-        if n == 8 and c["wc_us"] is None:
-            wc = "N/A"
         adv = speed_range(c["wf_us"], c["wc_us"], c["elsa_us"])
         lines.append(f"| {n} | {SCENARIO_NAMES[n]} | {wf} | {wc} | {elsa} | {adv} |")
 

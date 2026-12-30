@@ -55,7 +55,7 @@ public interface IWorkflowOperation : IDisposable
 
 ## Built-in Operations
 
-Seven built-in operation types:
+Six built-in operation types (plus the `WorkflowOperationBase` class for authoring custom operations):
 
 ### 1. DelegateWorkflowOperation
 
@@ -553,8 +553,7 @@ var workflow = WorkflowForge.CreateWorkflow()
         }
     ))
     .AddOperation(new ConditionalWorkflowOperation(
-        "RouteByType",
-        (input, foundry, ct) => {
+        condition: (input, foundry, ct) => {
             var type = (RequestType)foundry.Properties["RequestType"];
             return Task.FromResult(type == RequestType.Premium);
         },
@@ -565,7 +564,8 @@ var workflow = WorkflowForge.CreateWorkflow()
         falseOperation: new DelegateWorkflowOperation(
             "StandardProcessing",
             async (input, foundry, ct) => { /* Standard logic */ return input; }
-        )
+        ),
+        name: "RouteByType"
     ))
     .Build();
 ```
@@ -878,4 +878,4 @@ public class ResourceOperation : WorkflowOperationBase
 - [Architecture](../architecture/overview.md) - Metaphor, components, and layering
 - [Event System](../core/events.md) - Monitoring operation execution
 - [Samples Guide](../getting-started/samples-guide.md) - See operations in action
-- [API reference](../reference/api-reference.md) · [.NET API]({{ "/api/WorkflowForge.html" | relative_url }})
+- [API Reference]({{ "/api/WorkflowForge.html" | relative_url }})

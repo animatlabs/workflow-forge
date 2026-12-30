@@ -7,6 +7,7 @@ using Polly.CircuitBreaker;
 using Polly.Retry;
 using Polly.Timeout;
 using WorkflowForge.Abstractions;
+using WorkflowForge.Exceptions;
 using WorkflowForge.Extensions.Resilience.Polly.Options;
 
 namespace WorkflowForge.Extensions.Resilience.Polly
@@ -93,6 +94,15 @@ namespace WorkflowForge.Extensions.Resilience.Polly
                 _logger.LogError(ex, "{Message} (TimedOut: true, Reason: TimeoutRejectedException)", ResilienceLogMessages.OperationTimedOut);
                 throw;
             }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (WorkflowPausedException)
+            {
+                // A pause is control flow, not a failure.
+                throw;
+            }
             catch (Exception ex)
             {
                 var errorProperties = _logger.CreateErrorProperties(ex, "ResiliencePolicy");
@@ -104,7 +114,9 @@ namespace WorkflowForge.Extensions.Resilience.Polly
         /// <summary>
         /// Creates middleware whose pipeline is composed from the supplied options.
         /// Only the strategies whose settings are enabled are added, in the order
-        /// timeout, retry, circuit breaker.
+        /// retry, circuit breaker, timeout (the timeout is innermost so each
+        /// attempt gets its own timeout). Comprehensive mode composes the same
+        /// pipeline; it only changes the middleware name.
         /// </summary>
         /// <param name="options">The options describing the pipeline.</param>
         /// <param name="logger">The logger to use.</param>
@@ -127,46 +139,12 @@ namespace WorkflowForge.Extensions.Resilience.Polly
                     options.DefaultTags);
             }
 
-            if (options.EnableComprehensivePolicies)
-            {
-                var comprehensive = WithComprehensivePolicy(
-                    logger,
-                    options.Retry.MaxRetryAttempts,
-                    options.Retry.BaseDelay,
-                    options.CircuitBreaker.FailureThreshold,
-                    options.CircuitBreaker.BreakDuration,
-                    options.Timeout.DefaultTimeout);
-
-                return new PollyMiddleware(
-                    comprehensive._pipeline,
-                    logger,
-                    comprehensive._name,
-                    options.EnableDetailedLogging,
-                    options.DefaultTags);
-            }
-
             var builder = new ResiliencePipelineBuilder();
-            var names = new List<string>();
+            PollyPipelineBuilder.AddEnabledStrategies(builder, options, logger);
 
-            if (options.Timeout.IsEnabled)
-            {
-                builder.AddTimeout(options.Timeout.DefaultTimeout);
-                names.Add("timeout");
-            }
-
-            if (options.Retry.IsEnabled)
-            {
-                builder.AddRetry(BuildRetryOptions(options.Retry, logger));
-                names.Add("retry");
-            }
-
-            if (options.CircuitBreaker.IsEnabled)
-            {
-                builder.AddCircuitBreaker(BuildCircuitBreakerOptions(options.CircuitBreaker, logger));
-                names.Add("circuitBreaker");
-            }
-
-            var name = names.Count == 0 ? "PollyNoStrategies" : "Polly(" + string.Join(",", names.ToArray()) + ")";
+            var name = options.EnableComprehensivePolicies
+                ? "PollyComprehensive"
+                : DescribePipelineName(options);
 
             return new PollyMiddleware(
                 builder.Build(),
@@ -176,56 +154,34 @@ namespace WorkflowForge.Extensions.Resilience.Polly
                 options.DefaultTags);
         }
 
-        private static RetryStrategyOptions BuildRetryOptions(PollyRetrySettings settings, IWorkflowForgeLogger logger)
+        private static string DescribePipelineName(PollyMiddlewareOptions options)
         {
-            return new RetryStrategyOptions
-            {
-                ShouldHandle = new PredicateBuilder().Handle<Exception>(ex => !(ex is OperationCanceledException)),
-                MaxRetryAttempts = settings.MaxRetryAttempts,
-                Delay = settings.BaseDelay,
-                BackoffType = ParseBackoffType(settings.BackoffType),
-                UseJitter = settings.UseJitter,
-                OnRetry = args =>
-                {
-                    var delayMs = args.RetryDelay.TotalMilliseconds.ToString("F0");
-                    logger.LogWarning("{Message} (Attempt {RetryAttempt} of {MaxRetryAttempts} in {RetryDelayMs}ms)",
-                        ResilienceLogMessages.RetryAttemptStarted, args.AttemptNumber, settings.MaxRetryAttempts, delayMs);
-                    return default;
-                }
-            };
+            var strategies = PollyPipelineBuilder.DescribeEnabledStrategies(options);
+            return strategies.Length == 0 ? "PollyNoStrategies" : "Polly(" + strategies + ")";
         }
 
-        private static CircuitBreakerStrategyOptions BuildCircuitBreakerOptions(PollyCircuitBreakerSettings settings, IWorkflowForgeLogger logger)
+        /// <summary>
+        /// Creates a retry-only middleware from retry settings, honoring the configured backoff
+        /// type, jitter and max delay. Used by the settings-driven entry points so the composed
+        /// pipeline matches the options exactly.
+        /// </summary>
+        internal static PollyMiddleware FromRetrySettings(PollyRetrySettings settings, IWorkflowForgeLogger logger)
         {
-            return new CircuitBreakerStrategyOptions
-            {
-                ShouldHandle = new PredicateBuilder().Handle<Exception>(ex => !(ex is OperationCanceledException)),
-                FailureRatio = Math.Min(1.0, settings.FailureThreshold / 10.0),
-                MinimumThroughput = Math.Max(2, settings.MinimumThroughput),
-                SamplingDuration = settings.SamplingDuration,
-                BreakDuration = settings.BreakDuration,
-                OnOpened = args =>
-                {
-                    logger.LogWarning("{Message} (State: Open, Threshold: {FailureThreshold})",
-                        ResilienceLogMessages.CircuitBreakerOpened, settings.FailureThreshold);
-                    return default;
-                },
-                OnClosed = args =>
-                {
-                    logger.LogInformation("{Message} (State: Closed)", ResilienceLogMessages.CircuitBreakerReset);
-                    return default;
-                }
-            };
+            var builder = new ResiliencePipelineBuilder();
+            builder.AddRetry(PollyPipelineBuilder.CreateRetryOptions(settings, logger));
+            return new PollyMiddleware(builder.Build(), logger, $"PollyRetry(attempts:{settings.MaxRetryAttempts})");
         }
 
-        private static DelayBackoffType ParseBackoffType(string? backoffType)
+        /// <summary>
+        /// Creates a circuit-breaker-only middleware from settings, honoring the failure ratio,
+        /// minimum throughput, sampling duration and break duration. Used by the settings-driven
+        /// entry points so the composed pipeline matches the options exactly.
+        /// </summary>
+        internal static PollyMiddleware FromCircuitBreakerSettings(PollyCircuitBreakerSettings settings, IWorkflowForgeLogger logger)
         {
-            if (string.Equals(backoffType, "Linear", StringComparison.OrdinalIgnoreCase))
-                return DelayBackoffType.Linear;
-            if (string.Equals(backoffType, "Constant", StringComparison.OrdinalIgnoreCase))
-                return DelayBackoffType.Constant;
-
-            return DelayBackoffType.Exponential;
+            var builder = new ResiliencePipelineBuilder();
+            builder.AddCircuitBreaker(PollyPipelineBuilder.CreateCircuitBreakerOptions(settings, logger));
+            return new PollyMiddleware(builder.Build(), logger, $"PollyCircuitBreaker(threshold:{settings.FailureThreshold})");
         }
 
         /// <summary>
@@ -250,7 +206,7 @@ namespace WorkflowForge.Extensions.Resilience.Polly
             var pipeline = new ResiliencePipelineBuilder()
                 .AddRetry(new RetryStrategyOptions
                 {
-                    ShouldHandle = new PredicateBuilder().Handle<Exception>(ex => !(ex is OperationCanceledException)),
+                    ShouldHandle = new PredicateBuilder().Handle<Exception>(ex => !(ex is OperationCanceledException or WorkflowPausedException)),
                     MaxRetryAttempts = maxRetryAttempts,
                     Delay = delay,
                     MaxDelay = maxDelayValue,
@@ -283,7 +239,7 @@ namespace WorkflowForge.Extensions.Resilience.Polly
         /// Creates middleware with a circuit breaker policy.
         /// </summary>
         /// <param name="logger">The logger to use.</param>
-        /// <param name="failureThreshold">Number of failures before opening the circuit.</param>
+        /// <param name="failureThreshold">Number of consecutive failures before the circuit opens.</param>
         /// <param name="durationOfBreak">Duration to keep the circuit open.</param>
         /// <param name="name">Optional name for the middleware.</param>
         /// <returns>A new Polly middleware instance.</returns>
@@ -298,9 +254,9 @@ namespace WorkflowForge.Extensions.Resilience.Polly
             var pipeline = new ResiliencePipelineBuilder()
                 .AddCircuitBreaker(new CircuitBreakerStrategyOptions
                 {
-                    ShouldHandle = new PredicateBuilder().Handle<Exception>(ex => !(ex is OperationCanceledException)),
-                    FailureRatio = failureThreshold / 10.0, // Convert to ratio
-                    MinimumThroughput = 5,
+                    ShouldHandle = new PredicateBuilder().Handle<Exception>(ex => !(ex is OperationCanceledException or WorkflowPausedException)),
+                    FailureRatio = 1.0,
+                    MinimumThroughput = Math.Max(2, failureThreshold),
                     BreakDuration = breakDuration,
                     OnOpened = args =>
                     {
@@ -349,13 +305,15 @@ namespace WorkflowForge.Extensions.Resilience.Polly
 
         /// <summary>
         /// Creates comprehensive middleware combining retry, circuit breaker, and timeout policies.
+        /// The strategies are composed retry (outermost), circuit breaker, timeout (innermost), so
+        /// each attempt gets its own timeout and an open circuit fast-fails without burning retries.
         /// </summary>
         /// <param name="logger">The logger to use.</param>
         /// <param name="maxRetryAttempts">Maximum number of retry attempts.</param>
         /// <param name="baseDelay">Base delay for exponential backoff.</param>
-        /// <param name="circuitBreakerThreshold">Circuit breaker failure threshold.</param>
+        /// <param name="circuitBreakerThreshold">Number of consecutive failures before the circuit opens.</param>
         /// <param name="circuitBreakerDuration">Circuit breaker open duration.</param>
-        /// <param name="timeoutDuration">Operation timeout duration.</param>
+        /// <param name="timeoutDuration">Per-attempt timeout duration.</param>
         /// <param name="name">Optional name for the middleware.</param>
         /// <returns>A new comprehensive Polly middleware instance.</returns>
         public static PollyMiddleware WithComprehensivePolicy(
@@ -376,10 +334,9 @@ namespace WorkflowForge.Extensions.Resilience.Polly
                 ResilienceLogMessages.ResiliencePolicyApplied, maxRetryAttempts, circuitBreakerThreshold, delayStr);
 
             var pipeline = new ResiliencePipelineBuilder()
-                .AddTimeout(timeout)
                 .AddRetry(new RetryStrategyOptions
                 {
-                    ShouldHandle = new PredicateBuilder().Handle<Exception>(ex => !(ex is OperationCanceledException || ex is TimeoutRejectedException)),
+                    ShouldHandle = new PredicateBuilder().Handle<Exception>(ex => !(ex is OperationCanceledException or WorkflowPausedException || ex is BrokenCircuitException)),
                     MaxRetryAttempts = maxRetryAttempts,
                     Delay = delay,
                     BackoffType = DelayBackoffType.Exponential,
@@ -404,9 +361,9 @@ namespace WorkflowForge.Extensions.Resilience.Polly
                 })
                 .AddCircuitBreaker(new CircuitBreakerStrategyOptions
                 {
-                    ShouldHandle = new PredicateBuilder().Handle<Exception>(ex => !(ex is OperationCanceledException)),
-                    FailureRatio = circuitBreakerThreshold / 10.0,
-                    MinimumThroughput = 5,
+                    ShouldHandle = new PredicateBuilder().Handle<Exception>(ex => !(ex is OperationCanceledException or WorkflowPausedException)),
+                    FailureRatio = 1.0,
+                    MinimumThroughput = Math.Max(2, circuitBreakerThreshold),
                     BreakDuration = breakDuration,
                     OnOpened = args =>
                     {
@@ -421,6 +378,7 @@ namespace WorkflowForge.Extensions.Resilience.Polly
                         return default;
                     }
                 })
+                .AddTimeout(timeout)
                 .Build();
 
             return new PollyMiddleware(pipeline, logger, name ?? "PollyComprehensive");

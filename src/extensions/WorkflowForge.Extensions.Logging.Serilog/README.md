@@ -31,7 +31,7 @@ using var foundry = WorkflowForge.CreateFoundry("MyWorkflow", logger);
 
 - Serilog is internalized to cut down version clashes; your code still talks to WorkflowForge and BCL types.
 - Console sink is available from the package; host apps can add File, Seq, Elasticsearch, and others via `ILoggerFactory`.
-- Log levels from Verbose through Fatal; optional workflow and operation context on events.
+- Log levels from Trace through Critical; optional workflow and operation context on events.
 
 ## Configuration
 

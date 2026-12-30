@@ -50,6 +50,32 @@ public class OperationTimeoutMiddlewareShould
         Assert.True(foundry.Properties.TryGetValue(FoundryPropertyKeys.OperationTimedOut, out var timedOut) && (bool)timedOut!);
     }
 
+    [Fact]
+    public async Task ThrowBeforeOperationRuns_GivenNegativePerOperationTimeoutOverride()
+    {
+        var foundry = CreateTestFoundry();
+        foundry.Properties[FoundryPropertyKeys.CurrentOperationIndex] = 0;
+        foundry.Properties[string.Format(FoundryPropertyKeys.OperationTimeoutFormat, 0, "Op")] = TimeSpan.FromMilliseconds(-1);
+
+        var logger = Mock.Of<IWorkflowForgeLogger>();
+        var middleware = new OperationTimeoutMiddleware(TimeSpan.FromMinutes(1), logger);
+        var operation = new DelegateWorkflowOperation<object, string>("Op", (_, _, _) => Task.FromResult("x"));
+        var invoked = false;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            middleware.ExecuteAsync(
+                operation,
+                foundry,
+                new object(),
+                _ =>
+                {
+                    invoked = true;
+                    return Task.FromResult<object?>("x");
+                }));
+
+        Assert.False(invoked);
+    }
+
     private static WorkflowFoundry CreateTestFoundry()
     {
         var executionId = Guid.NewGuid();

@@ -59,13 +59,16 @@ namespace WorkflowForge.Extensions.Audit.Tests
         }
 
         [Fact]
-        public async Task BeReadOnly_GivenEntries()
+        public async Task ReturnSnapshot_GivenEntries()
         {
             var provider = new InMemoryAuditProvider();
             await provider.WriteAuditEntryAsync(CreateTestEntry(), CancellationToken.None);
 
             var entries = provider.Entries;
-            Assert.IsAssignableFrom<System.Collections.Generic.IReadOnlyList<AuditEntry>>(entries);
+            await provider.WriteAuditEntryAsync(CreateTestEntry(), CancellationToken.None);
+
+            Assert.Single(entries);
+            Assert.Equal(2, provider.Entries.Count);
         }
 
         [Fact]

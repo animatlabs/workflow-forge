@@ -36,7 +36,7 @@ Median numbers (10 iterations per job):
 |--------|--------|
 | **Operation Execution** | 73.6ns–9.5μs median (excluding delays) |
 | **Operation Creation** | 48.1ns median |
-| **Workflow Throughput** | ~4–211μs for custom operations (1–50 ops, .NET 8/10) |
+| **Workflow Throughput** | ~4–110μs for custom operations (1–50 ops, .NET 8/10) |
 | **Memory Baseline** | 4,126 B minimal allocation (constant) |
 | **Concurrency Scaling** | Roughly linear (8.0x for 8 workers, 15.9x for 16 workers) |
 | **GC Pressure** | Gen0 only for typical workloads |

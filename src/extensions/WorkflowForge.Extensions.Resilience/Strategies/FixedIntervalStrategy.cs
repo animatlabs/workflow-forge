@@ -45,9 +45,6 @@ namespace WorkflowForge.Extensions.Resilience.Strategies
         /// <inheritdoc />
         public override TimeSpan GetRetryDelay(int attemptNumber, Exception? exception)
         {
-            if (attemptNumber <= 1)
-                return TimeSpan.Zero;
-
             Logger?.LogDebug("Using fixed retry delay of {DelayMs}ms for attempt {AttemptNumber}",
                 _interval.TotalMilliseconds, attemptNumber);
 

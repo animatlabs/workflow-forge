@@ -29,7 +29,7 @@ description: Detailed benchmark comparison of WorkflowForge vs Workflow Core and
   - [Scenario 6: Error Handling](#scenario-6-error-handling)
   - [Scenario 7: Creation Overhead](#scenario-7-creation-overhead)
   - [Scenario 8: Complete Lifecycle](#scenario-8-complete-lifecycle)
-  - [Scenario 9: State Machine](#scenario-9-state-machine)
+  - [Scenario 9: State Transitions](#scenario-9-state-transitions)
   - [Scenario 10: Long Running](#scenario-10-long-running)
   - [Scenario 11: Parallel Execution](#scenario-11-parallel-execution)
   - [Scenario 12: Event-Driven](#scenario-12-event-driven)
@@ -47,7 +47,7 @@ Across twelve benchmark scenarios on .NET 10.0, .NET 8.0, and .NET Framework 4.8
 
 | Metric | Value |
 |--------|-------|
-| **Max Speed Advantage** | 583x faster (State Machine 25 transitions, .NET 10.0) |
+| **Max Speed Advantage** | 583x faster (State Transitions 25 transitions, .NET 10.0) |
 | **Max Memory Advantage** | 533x less allocation (Parallel 16 ops, .NET 10.0) |
 | **Min Execution Time** | 17.9μs (Creation Overhead, .NET 10.0) |
 | **Min Memory Footprint** | 4.21KB |
@@ -56,7 +56,7 @@ Across twelve benchmark scenarios on .NET 10.0, .NET 8.0, and .NET Framework 4.8
 <div class="perf-stats">
   <div class="perf-stat">
     <div class="perf-stat-value">583x</div>
-    <div class="perf-stat-label">Faster (State Machine)</div>
+    <div class="perf-stat-label">Faster (State Transitions)</div>
   </div>
   <div class="perf-stat">
     <div class="perf-stat-value">533x</div>
@@ -77,7 +77,7 @@ Across twelve benchmark scenarios on .NET 10.0, .NET 8.0, and .NET Framework 4.8
 
 - WorkflowForge medians sit in the **microsecond** band (6.9–480μs) on these runs; Workflow Core and Elsa land in **milliseconds** (0.3–109ms) for the same scenarios.
 - Reported WorkflowForge allocations stay in **kilobytes** (4.46–272KB) while competitors often allocate **megabytes** (0.04–19MB) in the same tests.
-- The **State Machine** sweep posts the largest execution gap: **up to ~584x** versus Elsa on .NET 10.0 for 25 transitions.
+- The **State Transitions** sweep posts the largest execution gap: **up to ~584x** versus Elsa on .NET 10.0 for 25 transitions.
 - **Concurrent Execution** spans **138–388x** faster than Elsa across the three runtimes we tested.
 - **Sequential** scenarios measure **45–186x** faster with comparatively small memory use.
 - The pattern holds across all twelve scenario types and three runtimes (Elsa omitted on .NET Framework 4.8 where unsupported).
@@ -88,9 +88,9 @@ Across twelve benchmark scenarios on .NET 10.0, .NET 8.0, and .NET Framework 4.8
 
 | Runtime | Scenario | WorkflowForge | Workflow Core | Elsa | WF Advantage |
 |---------|----------|---------------|---------------|------|--------------|
-| .NET 10.0 | State Machine (25) | 59.3μs | 17133μs | 34627μs | 289-584x |
-| .NET 8.0 | State Machine (25) | 59.7μs | 13798μs | 33184μs | 231-556x |
-| .NET FX 4.8 | State Machine (25) | 55.9μs | 15166μs | N/A† | 272x |
+| .NET 10.0 | State Transitions (25) | 59.3μs | 17133μs | 34627μs | 289-584x |
+| .NET 8.0 | State Transitions (25) | 59.7μs | 13798μs | 33184μs | 231-556x |
+| .NET FX 4.8 | State Transitions (25) | 55.9μs | 15166μs | N/A† | 272x |
 | .NET 10.0 | Concurrent (8 wf) | 260μs | 47648μs | 99384μs | 183-383x |
 | .NET 8.0 | Concurrent (8 wf) | 284μs | 39289μs | 110279μs | 138-388x |
 | .NET FX 4.8 | Concurrent (8 wf) | 141μs | 37556μs | N/A† | 267x |
@@ -99,10 +99,10 @@ Across twelve benchmark scenarios on .NET 10.0, .NET 8.0, and .NET Framework 4.8
 | .NET FX 4.8 | Sequential (10 ops) | 110μs | 5896μs | N/A† | 54x |
 
 {% if site.url %}
-<!-- State Machine Execution Time across all runtimes -->
+<!-- State Transitions Execution Time across all runtimes -->
 <div class="perf-vchart">
-  <div class="perf-vchart-title">State Machine Execution (25 Transitions)</div>
-  <div class="perf-vchart-subtitle">State machine scenario, .NET 10.0 (see table)</div>
+  <div class="perf-vchart-title">State Transitions Execution (25 Transitions)</div>
+  <div class="perf-vchart-subtitle">Counted transition loop, .NET 10.0 (see table)</div>
   <div class="perf-vchart-container">
     <div class="perf-vchart-group">
       <div class="perf-vchart-bars">
@@ -489,7 +489,7 @@ Measured WorkflowForge gap **widens as the scripted workload grows** in these sw
 |---------|---------------|---------------|------|
 | .NET 10.0 | 7.90KB | 43KB | 1.12MB |
 | .NET 8.0 | 9.24KB | 44.91KB | 1.08MB |
-| .NET FX 4.8 | 0 B | 2.74MB | N/A† |
+| .NET FX 4.8 | N/A‡ | 2.74MB | N/A† |
 
 ---
 
@@ -511,7 +511,7 @@ Measured WorkflowForge gap **widens as the scripted workload grows** in these sw
 |---------|---------------|---------------|------|
 | .NET 10.0 | 4.51KB | 8.59KB | 424 B |
 | .NET 8.0 | 4.49KB | 8.58KB | 424 B |
-| .NET FX 4.8 | 0 B | 0 B | N/A† |
+| .NET FX 4.8 | N/A‡ | N/A‡ | N/A† |
 
 ---
 
@@ -533,13 +533,13 @@ Measured WorkflowForge gap **widens as the scripted workload grows** in these sw
 |---------|---------------|---------------|------|
 | .NET 10.0 | 4.48KB | N/A | 1.00MB |
 | .NET 8.0 | 4.46KB | N/A | 1.02MB |
-| .NET FX 4.8 | 0 B | N/A | N/A† |
+| .NET FX 4.8 | N/A‡ | N/A | N/A† |
 
 ---
 
-### Scenario 9: State Machine
+### Scenario 9: State Transitions
 
-**Description**: State machine with conditional transitions (5, 10, 25)
+**Description**: Repeated state transitions in a counted loop (5, 10, 25). Despite the historical name, this scenario exercises no branching state machine — each arm runs a counter loop, so read it as a transition-throughput number rather than a state-machine number.
 
 #### Multi-Runtime Performance (Median, 25 transitions)
 
@@ -600,7 +600,7 @@ Measured WorkflowForge gap **widens as the scripted workload grows** in these sw
 |---------|---------------|---------------|------|
 | .NET 10.0 | 5.78KB | 255.54KB | 2.19MB |
 | .NET 8.0 | 5.77KB | 260.61KB | 2.21MB |
-| .NET FX 4.8 | 0 B | 328KB | N/A† |
+| .NET FX 4.8 | N/A‡ | 328KB | N/A† |
 
 ---
 
@@ -630,7 +630,7 @@ Measured WorkflowForge gap **widens as the scripted workload grows** in these sw
 |---------|---------------|---------------|------|
 | .NET 10.0 | 8.75KB | 120.43KB | 4.56MB |
 | .NET 8.0 | 9.00KB | 122.84KB | 4.67MB |
-| .NET FX 4.8 | 0 B | 176KB | N/A† |
+| .NET FX 4.8 | N/A‡ | 176KB | N/A† |
 
 ---
 
@@ -659,7 +659,7 @@ Measured WorkflowForge gap **widens as the scripted workload grows** in these sw
 |---------|---------------|---------------|------|
 | .NET 10.0 | 4.23KB | 35.73KB | 1.06MB |
 | .NET 8.0 | 4.21KB | 36.21KB | 1.03MB |
-| .NET FX 4.8 | 0 B | 72KB | N/A† |
+| .NET FX 4.8 | N/A‡ | 72KB | N/A† |
 
 ---
 
@@ -677,7 +677,7 @@ Measured WorkflowForge gap **widens as the scripted workload grows** in these sw
 | 6 | Error Handling | 9-133x | 4-144x |
 | 7 | Creation Overhead | 2-3x | 0.1-2x |
 | 8 | Complete Lifecycle | 62-69x | 229-235x |
-| 9 | State Machine (25) | **231-583x** | 43-251x |
+| 9 | State Transitions (25) | **231-583x** | 43-251x |
 | 10 | Long Running | ~1x (delay-bound) | 44-392x |
 | 11 | Parallel (16 ops) | 35-528x | 13-533x |
 | 12 | Event-Driven | 1.0-2.8x | 8-257x |
@@ -689,7 +689,7 @@ Ranges include all three runtimes (.NET 10.0, .NET 8.0, .NET Framework 4.8). Els
 
 ### Reading the summary table
 
-1. **State machine** carries the widest execution spread we recorded (**231-583x** in the sweep).
+1. **State transitions** carries the widest execution spread we recorded (**231-583x** in the sweep).
 2. **Concurrent** work stays in a high multiple band vs Elsa on the runtimes listed.
 3. **Long running** and **event-driven** rows are delay-heavy; the standout delta there is allocation.
 4. On .NET 10.0 and 8.0, WorkflowForge reported less allocated memory in every row we logged (Elsa omitted on .NET Framework 4.8).
@@ -766,10 +766,9 @@ Ranges include all three runtimes (.NET 10.0, .NET 8.0, .NET Framework 4.8). Els
 
 - **BenchmarkDotNet**: v0.15.8
 - **Runtimes**: .NET 10.0.3, .NET 8.0.24, .NET Framework 4.8.1
-- **Iterations**: 10 per benchmark job
-- **Warmup**: 5 iterations
+- **Iterations**: 10 per benchmark job (set in code)
+- **Warmup**: BenchmarkDotNet default (auto; no explicit warmup count is configured)
 - **Invocation**: 1 per iteration
-- **Unroll Factor**: 1
 
 ### Hardware
 
@@ -792,12 +791,14 @@ All scenarios implement **identical logic** across all frameworks:
 - Elsa implementations use proper workflow completion await
 - WorkflowForge implementations use standard `ForgeAsync()`
 
+**2.3.0 harness note**: the numbers in this document come from the September 2026 (2.2.0) run. After that run, the WorkflowForge arms were changed to create their foundry and register operations in untimed setup — the Workflow Core arms already did, so the 2.2.0 WorkflowForge medians include setup cost the competitors' medians did not. The next published run will reflect the aligned harness.
+
 ### Reproduction
 
 Full benchmark source code available in repository:
 - `src/benchmarks/WorkflowForge.Benchmarks.Comparative/`
 - All scenarios in `Scenarios/` folder
-- Run via `dotnet run -c Release -f net48 -f net8.0 -f net10.0`
+- Run once per target framework (`dotnet run` accepts a single `-f`): `dotnet run -c Release -f net48`, `-f net8.0`, or `-f net10.0`
 
 ---
 
@@ -835,7 +836,7 @@ On this hardware and these scripts, WorkflowForge had the lowest median times an
 ---
 
 † Elsa does not support .NET Framework 4.8; results are excluded for that runtime.  
-‡ BenchmarkDotNet does not report memory allocation metrics for .NET Framework 4.8 in some benchmark configurations.
+‡ Allocation was not captured for these cells in the published run; they are marked N/A rather than 0 B.
 
 ---
 

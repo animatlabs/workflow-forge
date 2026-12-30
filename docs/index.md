@@ -23,8 +23,7 @@ description: Build .NET workflows with a zero-dependency core, microsecond-scale
     </p>
     <div class="wf-hero-actions">
       <a href="{{ "/getting-started/getting-started/" | relative_url }}">Get started</a>
-      <a class="secondary" href="{{ "/reference/api-reference/" | relative_url }}">API reference</a>
-      <a class="secondary" href="{{ "/api/" | relative_url }}">.NET API</a>
+      <a class="secondary" href="{{ "/api/" | relative_url }}">API Reference</a>
     </div>
   </div>
 </div>
@@ -56,8 +55,8 @@ WorkflowForge is a **zero-dependency workflow orchestration framework** for .NET
 - **About 1-533x** less memory in the same runs, case by case.
 - **Zero package dependencies** on the core assembly; extensions are optional NuGet add-ons.
 - **Compensation hooks** on every operation (saga-style rollback when you implement `RestoreAsync`).
-- **Thirteen packages** total: one core, eleven extensions, plus `WorkflowForge.Testing`. `Resilience.Polly` and `Logging.Serilog` isolate their third-party library with ILRepack.
-- **Fluent builders**, the industrial metaphor, and **37 samples** that ramp from hello world to persistence and recovery.
+- **Sixteen packages** total: one core, fourteen extensions (including **Instances**), plus `WorkflowForge.Testing`. `Resilience.Polly` and `Logging.Serilog` isolate their third-party library with ILRepack.
+- **Fluent builders**, the industrial metaphor, and **42 samples** that ramp from hello world to persistence, recovery, and instance signals.
 
 ---
 
@@ -131,8 +130,11 @@ public interface IWorkflowFoundry :
 ```
 
 `Properties` holds workflow data and is never auto-disposed. `Services` holds extension-owned
-objects and **is** disposed when the foundry lease ends - see
+objects and **is** disposed when the foundry lease ends — see
 [Foundry lease and resource lifetime](core/foundry-lifetime.md).
+
+Persistence and recovery are **at-least-once** for side effects — see
+[At-least-once execution and recovery](core/at-least-once-execution.md).
 
 ### IWorkflowSmith
 Orchestration engine executing workflows.
@@ -164,7 +166,7 @@ Override `RestoreAsync` when you need compensation behavior. Compensation calls 
 
 ## Extensions Ecosystem
 
-WorkflowForge provides **13 packages** (1 core + 11 extensions + 1 testing utility):
+WorkflowForge provides **16 packages** (1 core + 14 extensions + 1 testing utility):
 
 | Package | Purpose |
 |---------|---------|
@@ -176,7 +178,10 @@ WorkflowForge provides **13 packages** (1 core + 11 extensions + 1 testing utili
 | **Validation** | Input validation with DataAnnotations |
 | **Audit Logging** | Compliance & audit trails |
 | **Persistence** | Workflow state storage |
+| **Persistence Relational** | Database-agnostic provider base over `DbConnection` |
+| **Persistence SQLite** | Durable SQLite provider (Microsoft.Data.Sqlite) |
 | **Persistence Recovery** | Resume interrupted workflows |
+| **Instances** | Wait steps and external signals via persistence |
 | **Performance Monitoring** | Metrics & profiling |
 | **Health Checks** | Application health monitoring |
 | **OpenTelemetry** | Distributed tracing |
@@ -192,8 +197,8 @@ Based on BenchmarkDotNet testing (12 scenarios, 10 iterations per job) against W
 {% if site.url %}
 <div class="perf-stats">
   <div class="perf-stat">
-    <div class="perf-stat-value">583x</div>
-    <div class="perf-stat-label">Faster (State Machine)</div>
+    <div class="perf-stat-value">584x</div>
+    <div class="perf-stat-label">Faster (State Transitions)</div>
   </div>
   <div class="perf-stat">
     <div class="perf-stat-value">533x</div>
@@ -204,8 +209,8 @@ Based on BenchmarkDotNet testing (12 scenarios, 10 iterations per job) against W
     <div class="perf-stat-label">Min Execution</div>
   </div>
   <div class="perf-stat">
-    <div class="perf-stat-value">3.4KB</div>
-    <div class="perf-stat-label">Min Memory</div>
+    <div class="perf-stat-value">4.03KB</div>
+    <div class="perf-stat-label">Memory Baseline</div>
   </div>
 </div>
 {% endif %}
@@ -214,9 +219,9 @@ Based on BenchmarkDotNet testing (12 scenarios, 10 iterations per job) against W
 
 | Runtime | Scenario | vs WorkflowCore | vs Elsa | Memory Advantage |
 |---------|----------|-----------------|---------|------------------|
-| .NET 10.0 | **State Machine** | 288x faster | 583x faster | 44-250x less |
-| .NET 8.0 | **State Machine** | 231x faster | 555x faster | 45-252x less |
-| .NET FX 4.8 | **State Machine** | 271x faster | N/A† | 53x less |
+| .NET 10.0 | **State Transitions** | 289x faster | 584x faster | 44-250x less |
+| .NET 8.0 | **State Transitions** | 231x faster | 556x faster | 45-252x less |
+| .NET FX 4.8 | **State Transitions** | 272x faster | N/A† | 54x less |
 | .NET 10.0 | **Concurrent (8 wf)** | 183x faster | 382x faster | 20-123x less |
 | .NET 8.0 | **Concurrent (8 wf)** | 138x faster | 387x faster | 20-124x less |
 | .NET FX 4.8 | **Concurrent (8 wf)** | 267x faster | N/A† | 14x less |
@@ -225,8 +230,8 @@ Based on BenchmarkDotNet testing (12 scenarios, 10 iterations per job) against W
 
 {% if site.url %}
 <div class="perf-vchart">
-  <div class="perf-vchart-title">State Machine Execution (25 Transitions)</div>
-  <div class="perf-vchart-subtitle">State machine scenario, .NET 10.0 median (see competitive analysis for caveats)</div>
+  <div class="perf-vchart-title">State Transitions Execution (25 Transitions)</div>
+  <div class="perf-vchart-subtitle">Counted transition loop, .NET 10.0 median (see competitive analysis for caveats)</div>
   <div class="perf-vchart-container">
     <div class="perf-vchart-group">
       <div class="perf-vchart-bars">

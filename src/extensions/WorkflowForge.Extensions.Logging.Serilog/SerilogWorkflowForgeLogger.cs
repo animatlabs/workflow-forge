@@ -227,7 +227,23 @@ namespace WorkflowForge.Extensions.Logging.Serilog
         /// <inheritdoc />
         public IDisposable BeginScope<TState>(TState state, IDictionary<string, string>? properties = null)
         {
-            return PushProperties(properties);
+            var enrichers = new List<ILogEventEnricher>();
+            if (state is not null)
+            {
+                enrichers.Add(new PropertyEnricher("State", state));
+            }
+
+            if (properties != null)
+            {
+                foreach (var property in properties)
+                {
+                    enrichers.Add(new PropertyEnricher(property.Key, property.Value));
+                }
+            }
+
+            return enrichers.Count == 0
+                ? LogContext.Push()
+                : LogContext.Push(enrichers.ToArray());
         }
 
         private static IDisposable PushProperties(IDictionary<string, string>? properties)

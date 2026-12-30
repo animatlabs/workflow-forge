@@ -9,7 +9,6 @@ using WorkflowForge.Constants;
 using WorkflowForge.Middleware;
 using WorkflowForge.Operations;
 using Xunit;
-using Xunit.Abstractions;
 using Moq;
 using System.Collections.Concurrent;
 
@@ -284,7 +283,7 @@ public class MiddlewareShould
     {
         // Arrange
         var foundry = CreateTestFoundry();
-        var timingMiddleware = new TimingMiddleware();
+        var timingMiddleware = new TestTimingMiddleware();
 
         foundry.AddMiddleware(timingMiddleware);
 
@@ -314,7 +313,7 @@ public class MiddlewareShould
         // Arrange
         var foundry = CreateTestFoundry();
         var logs = new List<string>();
-        var loggingMiddleware = new LoggingMiddleware(logs);
+        var loggingMiddleware = new TestLoggingMiddleware(logs);
 
         foundry.AddMiddleware(loggingMiddleware);
 
@@ -348,8 +347,8 @@ public class MiddlewareShould
         var logs = new List<string>();
 
         // Add multiple types of middleware
-        foundry.AddMiddleware(new LoggingMiddleware(logs));
-        foundry.AddMiddleware(new TimingMiddleware());
+        foundry.AddMiddleware(new TestLoggingMiddleware(logs));
+        foundry.AddMiddleware(new TestTimingMiddleware());
         foundry.AddMiddleware(new OrderTrackingMiddleware("Order", executionOrder));
         foundry.AddMiddleware(new DataTransformationMiddleware());
 
@@ -362,9 +361,6 @@ public class MiddlewareShould
         });
 
         foundry.AddOperation(operation);
-
-        // Set valid validation data
-        foundry.Properties["validation-input"] = "valid";
 
         // Act
         await foundry.ForgeAsync();
@@ -425,7 +421,7 @@ public class MiddlewareShould
                 inputData,
                 async ct => (object?)await operation.ForgeAsync(inputData, foundry, ct)));
 
-        Assert.True(foundry.Properties.TryGetValue("Operation.TimedOut", out var timedOut) && (bool)timedOut!);
+        Assert.True(foundry.Properties.TryGetValue(FoundryPropertyKeys.OperationTimedOut, out var timedOut) && (bool)timedOut!);
     }
 
     [Fact]
@@ -583,6 +579,9 @@ public class MiddlewareShould
     [Fact]
     public async Task ThrowOperationCanceledException_GivenCancellationRequestedBeforeTimeout()
     {
+        // This test targets the external-token precedence path only: WorkflowTimeoutMiddleware's
+        // next delegate is Func<Task> and receives no token, so the in-flight work itself is not
+        // cancellable here.
         // Arrange
         var foundry = CreateTestFoundry();
         var logger = Mock.Of<IWorkflowForgeLogger>();
@@ -782,7 +781,7 @@ public class ExceptionHandlingMiddleware : IWorkflowOperationMiddleware
 /// <summary>
 /// Middleware that records execution timing.
 /// </summary>
-public class TimingMiddleware : IWorkflowOperationMiddleware
+public class TestTimingMiddleware : IWorkflowOperationMiddleware
 {
     public async Task<object?> ExecuteAsync(IWorkflowOperation operation, IWorkflowFoundry foundry, 
         object? inputData, Func<CancellationToken, Task<object?>> next, CancellationToken cancellationToken = default)
@@ -804,11 +803,11 @@ public class TimingMiddleware : IWorkflowOperationMiddleware
 /// <summary>
 /// Middleware that logs operation execution.
 /// </summary>
-public class LoggingMiddleware : IWorkflowOperationMiddleware
+public class TestLoggingMiddleware : IWorkflowOperationMiddleware
 {
     private readonly List<string> _logs;
 
-    public LoggingMiddleware(List<string> logs)
+    public TestLoggingMiddleware(List<string> logs)
     {
         _logs = logs;
     }

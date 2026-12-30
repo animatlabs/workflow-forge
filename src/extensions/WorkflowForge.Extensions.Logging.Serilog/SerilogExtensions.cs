@@ -13,8 +13,9 @@ namespace WorkflowForge.Extensions.Logging.Serilog
     {
         /// <summary>
         /// Creates a standalone WorkflowForge logger using the embedded Serilog pipeline.
-        /// The returned logger owns the Serilog pipeline it creates; dispose it to flush and release sinks.
-        /// For sinks the embedded pipeline does not expose, use
+        /// The returned logger keeps the embedded pipeline alive for its own lifetime;
+        /// <see cref="IWorkflowForgeLogger"/> exposes no dispose, so there is no caller hook to
+        /// flush or release the sinks. To control the sink lifetime yourself, use
         /// <see cref="CreateLogger(MelLoggerFactory)"/> with your application's own Serilog setup.
         /// </summary>
         /// <param name="options">Serilog logger options (minimum level, console sink, template).</param>

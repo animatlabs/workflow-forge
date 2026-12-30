@@ -256,6 +256,7 @@ public class DelayOperationShould
 
         var mockWorkflow = new Mock<IWorkflow>();
         mockWorkflow.Setup(w => w.Name).Returns(workflowName);
+        mockWorkflow.Setup(w => w.Id).Returns(Guid.NewGuid());
         foundry.Setup(f => f.CurrentWorkflow).Returns(mockWorkflow.Object);
 
         Dictionary<string, string>? loggedProperties = null;
@@ -269,7 +270,8 @@ public class DelayOperationShould
         Assert.NotNull(loggedProperties);
         Assert.Equal(operation.Id.ToString(), loggedProperties["OperationId"]);
         Assert.Equal("TestDelay", loggedProperties["OperationName"]);
-        Assert.Equal(executionId.ToString(), loggedProperties["WorkflowId"]);
+        Assert.Equal(executionId.ToString(), loggedProperties["FoundryExecutionId"]);
+        Assert.Equal(mockWorkflow.Object.Id.ToString(), loggedProperties["WorkflowId"]);
         Assert.Equal(workflowName, loggedProperties["WorkflowName"]);
         Assert.Equal("100", loggedProperties["DelayMs"]);
         Assert.Equal("String", loggedProperties["InputType"]);

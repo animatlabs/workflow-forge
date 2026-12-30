@@ -169,6 +169,7 @@ var serviceProvider = services.BuildServiceProvider();
 ```csharp
 using Microsoft.Extensions.Options;
 using WorkflowForge.Options;
+using WorkflowForge.Extensions.Resilience.Polly;
 using WorkflowForge.Extensions.Resilience.Polly.Options;
 
 public class OrderWorkflowService

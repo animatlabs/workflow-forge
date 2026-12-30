@@ -6,12 +6,30 @@ labels: enhancement
 assignees: ''
 ---
 
-## Description
+## Summary
 
-<!-- Clear description of the feature -->
+<!-- One or two sentences describing the feature -->
 
-## Use Case
+## Motivation / use case
 
-## Proposed Solution
+<!-- What you're trying to do, and why the current API doesn't cover it -->
 
-## Alternatives Considered
+## Proposed API / behavior
+
+<!-- Sketch the API or behavior you'd expect -->
+
+```csharp
+// proposed usage
+```
+
+## Affected components
+
+<!-- e.g. Core, Extensions.Persistence, Extensions.Resilience.Polly -->
+
+## Tests
+
+<!-- How we'd verify the feature works as described -->
+
+## Release / notes
+
+<!-- Target release, if any, and anything worth carrying into the release notes -->

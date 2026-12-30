@@ -82,6 +82,15 @@ namespace WorkflowForge.Extensions.Resilience.Polly
                     _innerOperation.Name,
                     _innerOperation.Id);
             }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (WorkflowPausedException)
+            {
+                // A pause is control flow, not a failure.
+                throw;
+            }
             catch (Exception ex)
             {
                 _logger?.LogError(ex, "Operation '{OperationName}' failed after applying Polly policies", _innerOperation.Name);
@@ -96,13 +105,40 @@ namespace WorkflowForge.Extensions.Resilience.Polly
 
             try
             {
-                _logger?.LogDebug("Restoring operation {OperationName} with Polly resilience policies", _innerOperation.Name);
-
-                await _pipeline.ExecuteAsync(async (ct) =>
-                {
-                    await _innerOperation.RestoreAsync(outputData, foundry, ct).ConfigureAwait(false);
-                    return 0; // Dummy return value for non-generic pipeline
-                }, cancellationToken).ConfigureAwait(false);
+                // Compensation must not be retried: restore can be non-idempotent (e.g. a refund).
+                _logger?.LogDebug("Restoring operation {OperationName} without retry", _innerOperation.Name);
+                await _innerOperation.RestoreAsync(outputData, foundry, cancellationToken).ConfigureAwait(false);
+            }
+            catch (BrokenCircuitException ex)
+            {
+                _logger?.LogWarning(ex, "Circuit breaker is open for operation '{OperationName}' during restore", _innerOperation.Name);
+                throw new WorkflowOperationException(
+                    $"Circuit breaker is open for operation '{_innerOperation.Name}'",
+                    ex,
+                    foundry.ExecutionId,
+                    foundry.CurrentWorkflow?.Id,
+                    _innerOperation.Name,
+                    _innerOperation.Id);
+            }
+            catch (TimeoutRejectedException ex)
+            {
+                _logger?.LogError(ex, "Restore of operation '{OperationName}' timed out", _innerOperation.Name);
+                throw new WorkflowOperationException(
+                    $"Operation '{_innerOperation.Name}' timed out during restore",
+                    ex,
+                    foundry.ExecutionId,
+                    foundry.CurrentWorkflow?.Id,
+                    _innerOperation.Name,
+                    _innerOperation.Id);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (WorkflowPausedException)
+            {
+                // A pause is control flow, not a failure.
+                throw;
             }
             catch (Exception ex)
             {
@@ -167,7 +203,7 @@ namespace WorkflowForge.Extensions.Resilience.Polly
             var pipeline = new ResiliencePipelineBuilder()
                 .AddRetry(new RetryStrategyOptions
                 {
-                    ShouldHandle = new PredicateBuilder().Handle<Exception>(ex => !(ex is OperationCanceledException)),
+                    ShouldHandle = new PredicateBuilder().Handle<Exception>(ex => !(ex is OperationCanceledException or WorkflowPausedException)),
                     MaxRetryAttempts = maxRetryAttempts,
                     Delay = delay,
                     MaxDelay = maxDelayValue,
@@ -189,7 +225,7 @@ namespace WorkflowForge.Extensions.Resilience.Polly
         /// Creates a Polly retry operation with circuit breaker policy.
         /// </summary>
         /// <param name="innerOperation">The operation to wrap.</param>
-        /// <param name="failureThreshold">Number of failures before opening the circuit.</param>
+        /// <param name="failureThreshold">Number of consecutive failures before the circuit opens.</param>
         /// <param name="durationOfBreak">Duration to keep the circuit open.</param>
         /// <param name="logger">Optional logger for operation events.</param>
         /// <param name="name">Optional custom name.</param>
@@ -206,9 +242,9 @@ namespace WorkflowForge.Extensions.Resilience.Polly
             var pipeline = new ResiliencePipelineBuilder()
                 .AddCircuitBreaker(new CircuitBreakerStrategyOptions
                 {
-                    ShouldHandle = new PredicateBuilder().Handle<Exception>(ex => !(ex is OperationCanceledException)),
-                    FailureRatio = failureThreshold / 10.0,
-                    MinimumThroughput = 5,
+                    ShouldHandle = new PredicateBuilder().Handle<Exception>(ex => !(ex is OperationCanceledException or WorkflowPausedException)),
+                    FailureRatio = 1.0,
+                    MinimumThroughput = Math.Max(2, failureThreshold),
                     BreakDuration = breakDuration,
                     OnOpened = args =>
                     {
@@ -229,6 +265,10 @@ namespace WorkflowForge.Extensions.Resilience.Polly
 
         /// <summary>
         /// Creates a comprehensive Polly retry operation combining retry, circuit breaker, and timeout.
+        /// Honors the per-strategy <c>IsEnabled</c> flags and the <c>Enabled</c> master switch of the
+        /// supplied settings. The strategies are composed retry (outermost), circuit breaker, timeout
+        /// (innermost), so each attempt gets its own timeout and an open circuit fast-fails without
+        /// burning retries.
         /// </summary>
         /// <param name="innerOperation">The operation to wrap.</param>
         /// <param name="settings">Polly settings configuration.</param>
@@ -243,61 +283,66 @@ namespace WorkflowForge.Extensions.Resilience.Polly
         {
             var pipelineBuilder = new ResiliencePipelineBuilder();
 
-            // Add timeout if enabled
-            if (settings.Timeout.IsEnabled)
+            if (settings.Enabled)
             {
-                pipelineBuilder.AddTimeout(settings.Timeout.DefaultTimeout);
-            }
-
-            // Add retry if enabled
-            if (settings.Retry.IsEnabled)
-            {
-                pipelineBuilder.AddRetry(new RetryStrategyOptions
+                // Add retry first (outermost)
+                if (settings.Retry.IsEnabled)
                 {
-                    ShouldHandle = new PredicateBuilder().Handle<Exception>(ex => !(ex is OperationCanceledException || ex is TimeoutRejectedException)),
-                    MaxRetryAttempts = settings.Retry.MaxRetryAttempts,
-                    Delay = settings.Retry.BaseDelay,
-                    BackoffType = DelayBackoffType.Exponential,
-                    UseJitter = settings.Retry.UseJitter,
-                    OnRetry = args =>
+                    pipelineBuilder.AddRetry(new RetryStrategyOptions
                     {
-                        if (settings.EnableDetailedLogging)
+                        ShouldHandle = new PredicateBuilder().Handle<Exception>(ex => !(ex is OperationCanceledException or WorkflowPausedException || ex is BrokenCircuitException)),
+                        MaxRetryAttempts = settings.Retry.MaxRetryAttempts,
+                        Delay = settings.Retry.BaseDelay,
+                        BackoffType = PollyPipelineBuilder.ParseBackoffType(settings.Retry.BackoffType),
+                        UseJitter = settings.Retry.UseJitter,
+                        OnRetry = args =>
                         {
-                            logger?.LogWarning("Retry attempt {AttemptNumber} for operation {OperationName} in {DelayMs}ms due to: {ErrorMessage}",
-                                args.AttemptNumber, innerOperation.Name, args.RetryDelay.TotalMilliseconds, args.Outcome.Exception?.Message ?? "Unknown");
+                            if (settings.EnableDetailedLogging)
+                            {
+                                logger?.LogWarning("Retry attempt {AttemptNumber} for operation {OperationName} in {DelayMs}ms due to: {ErrorMessage}",
+                                    args.AttemptNumber, innerOperation.Name, args.RetryDelay.TotalMilliseconds, args.Outcome.Exception?.Message ?? "Unknown");
+                            }
+                            return default;
                         }
-                        return default;
-                    }
-                });
-            }
+                    });
+                }
 
-            // Add circuit breaker if enabled
-            if (settings.CircuitBreaker.IsEnabled)
-            {
-                pipelineBuilder.AddCircuitBreaker(new CircuitBreakerStrategyOptions
+                // Add circuit breaker second
+                if (settings.CircuitBreaker.IsEnabled)
                 {
-                    ShouldHandle = new PredicateBuilder().Handle<Exception>(ex => !(ex is OperationCanceledException)),
-                    FailureRatio = settings.CircuitBreaker.FailureThreshold / 10.0,
-                    MinimumThroughput = settings.CircuitBreaker.MinimumThroughput,
-                    BreakDuration = settings.CircuitBreaker.BreakDuration,
-                    OnOpened = args =>
+                    var throughput = Math.Max(2, settings.CircuitBreaker.MinimumThroughput);
+                    pipelineBuilder.AddCircuitBreaker(new CircuitBreakerStrategyOptions
                     {
-                        if (settings.EnableDetailedLogging)
+                        ShouldHandle = new PredicateBuilder().Handle<Exception>(ex => !(ex is OperationCanceledException or WorkflowPausedException)),
+                        FailureRatio = Math.Min(1.0, settings.CircuitBreaker.FailureThreshold / (double)throughput),
+                        MinimumThroughput = throughput,
+                        SamplingDuration = settings.CircuitBreaker.SamplingDuration,
+                        BreakDuration = settings.CircuitBreaker.BreakDuration,
+                        OnOpened = args =>
                         {
-                            logger?.LogWarning("Circuit breaker opened for operation {OperationName} for {BreakDurationSeconds}s",
-                                innerOperation.Name, settings.CircuitBreaker.BreakDuration.TotalSeconds);
-                        }
-                        return default;
-                    },
-                    OnClosed = args =>
-                    {
-                        if (settings.EnableDetailedLogging)
+                            if (settings.EnableDetailedLogging)
+                            {
+                                logger?.LogWarning("Circuit breaker opened for operation {OperationName} for {BreakDurationSeconds}s",
+                                    innerOperation.Name, settings.CircuitBreaker.BreakDuration.TotalSeconds);
+                            }
+                            return default;
+                        },
+                        OnClosed = args =>
                         {
-                            logger?.LogInformation("Circuit breaker closed for operation {OperationName}", innerOperation.Name);
+                            if (settings.EnableDetailedLogging)
+                            {
+                                logger?.LogInformation("Circuit breaker closed for operation {OperationName}", innerOperation.Name);
+                            }
+                            return default;
                         }
-                        return default;
-                    }
-                });
+                    });
+                }
+
+                // Add timeout last (innermost, per-attempt)
+                if (settings.Timeout.IsEnabled)
+                {
+                    pipelineBuilder.AddTimeout(settings.Timeout.DefaultTimeout);
+                }
             }
 
             var pipeline = pipelineBuilder.Build();

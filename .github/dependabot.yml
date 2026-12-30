@@ -31,3 +31,20 @@ updates:
         applies-to: security-updates
         patterns:
           - "*"
+
+  # Ruby gems for the docs site only — same security-only posture (no version PRs when limit is 0).
+  - package-ecosystem: "bundler"
+    directory: "/docs"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 0
+    labels:
+      - "dependencies"
+      - "bundler"
+      - "security"
+    groups:
+      bundler-security:
+        applies-to: security-updates
+        patterns:
+          - "*"

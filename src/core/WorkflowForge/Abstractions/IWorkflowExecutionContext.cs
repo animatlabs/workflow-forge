@@ -18,7 +18,9 @@ namespace WorkflowForge.Abstractions
     {
         /// <summary>
         /// Gets the unique identifier for the current foundry execution instance.
-        /// This identifier is unique per foundry instance and persists across workflow executions.
+        /// This identifier is unique per execution lease: the pooled smith assigns a new
+        /// <see cref="Guid"/> for each workflow run, so it must not be used to correlate
+        /// across executions of the same foundry.
         /// </summary>
         Guid ExecutionId { get; }
 

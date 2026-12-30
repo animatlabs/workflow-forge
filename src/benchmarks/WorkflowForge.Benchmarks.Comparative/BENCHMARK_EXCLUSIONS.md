@@ -65,7 +65,7 @@ That threading model helps those jobs. It punishes micro-benchmarks that restart
 
 | Scenario | Host reuse | Verdict |
 |----------|------------|---------|
-| 1–6 | `Start()` once in global setup | Included |
+| 1–6 | `Start()` + `Stop()` every iteration | Included |
 | 7 (creation) | Never calls `Start()` | Included |
 | 8 (full lifecycle) | `Start()` + `Stop()` every iteration | **Excluded** |
 

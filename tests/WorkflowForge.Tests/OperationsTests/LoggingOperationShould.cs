@@ -68,7 +68,7 @@ public class LoggingOperationShould
     }
 
     [Fact]
-    public void UseDefaultName_GivenNullName()
+    public void HandleNameFallback_GivenNullEmptyOrWhitespaceName()
     {
         // Act
         var operation1 = new LoggingOperation("message", WorkflowForgeLogLevel.Information, null);
@@ -248,6 +248,7 @@ public class LoggingOperationShould
 
         var mockWorkflow = new Mock<IWorkflow>();
         mockWorkflow.Setup(w => w.Name).Returns(workflowName);
+        mockWorkflow.Setup(w => w.Id).Returns(Guid.NewGuid());
         foundry.Setup(f => f.CurrentWorkflow).Returns(mockWorkflow.Object);
 
         Dictionary<string, string>? loggedProperties = null;
@@ -261,7 +262,8 @@ public class LoggingOperationShould
         Assert.NotNull(loggedProperties);
         Assert.Equal(operation.Id.ToString(), loggedProperties["OperationId"]);
         Assert.Equal("TestLogger", loggedProperties["OperationName"]);
-        Assert.Equal(executionId.ToString(), loggedProperties["WorkflowId"]);
+        Assert.Equal(executionId.ToString(), loggedProperties["FoundryExecutionId"]);
+        Assert.Equal(mockWorkflow.Object.Id.ToString(), loggedProperties["WorkflowId"]);
         Assert.Equal(workflowName, loggedProperties["WorkflowName"]);
         Assert.Equal("String", loggedProperties["InputType"]);
     }

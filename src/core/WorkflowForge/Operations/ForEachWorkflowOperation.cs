@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using WorkflowForge.Abstractions;
 using WorkflowForge.Constants;
+using WorkflowForge.Exceptions;
 
 namespace WorkflowForge.Operations
 {
@@ -27,7 +28,7 @@ namespace WorkflowForge.Operations
         /// Initializes a new instance of the <see cref="ForEachWorkflowOperation"/> class.
         /// </summary>
         /// <param name="operations">The operations to execute in parallel.</param>
-        /// <param name="timeout">Optional timeout for the entire foreach operation.</param>
+        /// <param name="timeout">Optional timeout for the entire foreach operation. TimeSpan.Zero disables the timeout.</param>
         /// <param name="dataStrategy">Strategy for distributing input data among operations.</param>
         /// <param name="maxConcurrency">Optional maximum number of concurrent operations (throttling).</param>
         /// <param name="name">Optional name for the operation.</param>
@@ -35,6 +36,7 @@ namespace WorkflowForge.Operations
         /// <param name="timeProvider">The time provider to use for timestamps.</param>
         /// <exception cref="ArgumentNullException">Thrown when operations is null.</exception>
         /// <exception cref="ArgumentException">Thrown when operations is empty or maxConcurrency is invalid.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown when timeout is negative.</exception>
         public ForEachWorkflowOperation(
             IEnumerable<IWorkflowOperation> operations,
             TimeSpan? timeout = null,
@@ -46,19 +48,30 @@ namespace WorkflowForge.Operations
         {
             if (operations == null)
                 throw new ArgumentNullException(nameof(operations));
-            if (operations.Any(op => op == null))
+
+            // Materialize once: the caller's sequence may be a lazy generator, so validating and
+            // storing must not enumerate it twice.
+            var materialized = operations.ToList();
+            if (materialized.Contains(null!))
                 throw new ArgumentException("Operations collection contains null elements.", nameof(operations));
 
-            _operations = operations.ToList();
+            _operations = materialized;
             if (_operations.Count == 0)
                 throw new ArgumentException("At least one operation must be provided.", nameof(operations));
 
             if (maxConcurrency.HasValue && maxConcurrency.Value <= 0)
                 throw new ArgumentException("Max concurrency must be greater than zero.", nameof(maxConcurrency));
 
+            if (timeout.HasValue && timeout.Value < TimeSpan.Zero)
+                throw new ArgumentOutOfRangeException(
+                    nameof(timeout),
+                    timeout.Value,
+                    "Timeout cannot be negative. Use TimeSpan.Zero for no timeout.");
+
             _timeProvider = timeProvider ?? SystemTimeProvider.Instance;
 
-            _timeout = timeout;
+            // TimeSpan.Zero means "no timeout", matching the sibling timeout middlewares.
+            _timeout = timeout.HasValue && timeout.Value > TimeSpan.Zero ? timeout : null;
             _dataStrategy = dataStrategy;
             _maxConcurrency = maxConcurrency;
 
@@ -98,22 +111,37 @@ namespace WorkflowForge.Operations
                 : null;
             var effectiveToken = combinedCts?.Token ?? cancellationToken;
 
-            if (effectiveMaxConcurrency.HasValue)
+            try
             {
-                // Execute with throttling
-                using var semaphore = new SemaphoreSlim(effectiveMaxConcurrency.Value, effectiveMaxConcurrency.Value);
-                var tasks = _operations.Select((op, index) =>
-                    ForgeOperationWithThrottlingAsync(op, inputData, splitInputCache, index, foundry, semaphore, effectiveToken)).ToArray();
+                if (effectiveMaxConcurrency.HasValue)
+                {
+                    // Execute with throttling
+                    using var semaphore = new SemaphoreSlim(effectiveMaxConcurrency.Value, effectiveMaxConcurrency.Value);
+                    var tasks = _operations.Select((op, index) =>
+                        ForgeOperationWithThrottlingAsync(op, inputData, splitInputCache, index, foundry, semaphore, effectiveToken)).ToArray();
 
-                results = await Task.WhenAll(tasks).ConfigureAwait(false);
+                    results = await ExecuteChildrenAsync(tasks, foundry).ConfigureAwait(false);
+                }
+                else
+                {
+                    // Execute without throttling
+                    var tasks = _operations.Select((op, index) =>
+                        ForgeOperationAsync(op, inputData, splitInputCache, index, foundry, effectiveToken)).ToArray();
+
+                    results = await ExecuteChildrenAsync(tasks, foundry).ConfigureAwait(false);
+                }
             }
-            else
+            catch (OperationCanceledException) when (_timeout.HasValue
+                                                     && timeoutCts!.IsCancellationRequested
+                                                     && !cancellationToken.IsCancellationRequested)
             {
-                // Execute without throttling
-                var tasks = _operations.Select((op, index) =>
-                    ForgeOperationAsync(op, inputData, splitInputCache, index, foundry, effectiveToken)).ToArray();
-
-                results = await Task.WhenAll(tasks).ConfigureAwait(false);
+                // The operation's own timeout fired, not the caller's token: surface TimeoutException
+                // (mirroring OperationTimeoutMiddleware) so the smith treats this as a failure and
+                // runs compensation instead of classifying it as caller cancellation.
+                throw new TimeoutException(string.Format(
+                    "ForEach operation '{0}' exceeded the configured timeout of {1} seconds.",
+                    Name,
+                    _timeout.Value.TotalSeconds));
             }
 
             foundry.Logger.LogInformation(
@@ -151,7 +179,7 @@ namespace WorkflowForge.Operations
                 var tasks = _operations.Select((op, index) =>
                     RestoreOperationWithThrottlingAsync(op, GetResultForIndex(individualResults, index), foundry, semaphore, cancellationToken)).ToArray();
 
-                await Task.WhenAll(tasks).ConfigureAwait(false);
+                await AwaitChildRestoresAsync(tasks).ConfigureAwait(false);
             }
             else
             {
@@ -159,12 +187,47 @@ namespace WorkflowForge.Operations
                 var tasks = _operations.Select((op, index) =>
                     RestoreOperationAsync(op, GetResultForIndex(individualResults, index), foundry, cancellationToken)).ToArray();
 
-                await Task.WhenAll(tasks).ConfigureAwait(false);
+                await AwaitChildRestoresAsync(tasks).ConfigureAwait(false);
             }
 
             foundry.Logger.LogInformation(
                 "Completed restoration for ForEach operation {OperationName} in workflow {WorkflowName} ({WorkflowId})",
                 Name, workflowName, workflowId);
+        }
+
+        /// <summary>
+        /// Awaits every child restore and surfaces all failures together, instead of letting
+        /// <see cref="Task.WhenAll(Task[])"/> rethrow only the first one.
+        /// </summary>
+        private async Task AwaitChildRestoresAsync(Task[] tasks)
+        {
+            try
+            {
+                await Task.WhenAll(tasks).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException and not WorkflowPausedException)
+            {
+                var failures = new List<Exception>();
+                foreach (var task in tasks)
+                {
+                    if (task.IsFaulted && task.Exception != null)
+                    {
+                        failures.AddRange(task.Exception.InnerExceptions);
+                    }
+                }
+
+                if (failures.Count == 0)
+                {
+                    failures.Add(ex);
+                }
+
+                throw new AggregateException(
+                    string.Format(
+                        "ForEach operation '{0}' failed to restore {1} child operation(s).",
+                        Name,
+                        failures.Count),
+                    failures);
+            }
         }
 
         /// <inheritdoc />
@@ -193,6 +256,49 @@ namespace WorkflowForge.Operations
 
             _disposed = true;
             base.Dispose(disposing);
+        }
+
+        /// <summary>
+        /// Awaits all child operations. When children fail, every failure is observed and
+        /// surfaced together, wrapped in a <see cref="WorkflowOperationException"/> carrying this
+        /// operation's context — instead of only the first exception that
+        /// <see cref="Task.WhenAll(System.Threading.Tasks.Task[])"/> rethrows. Cancellation and
+        /// pause still propagate unwrapped as control flow.
+        /// </summary>
+        private async Task<object?[]> ExecuteChildrenAsync(Task<object?>[] tasks, IWorkflowFoundry foundry)
+        {
+            try
+            {
+                return await Task.WhenAll(tasks).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException and not WorkflowPausedException)
+            {
+                var failures = new List<Exception>();
+                foreach (var task in tasks)
+                {
+                    if (task.IsFaulted && task.Exception != null)
+                    {
+                        failures.AddRange(task.Exception.InnerExceptions);
+                    }
+                }
+
+                if (failures.Count == 0)
+                {
+                    failures.Add(ex);
+                }
+
+                var message = string.Format(
+                    "ForEach operation '{0}' failed: {1} child operation(s) failed.",
+                    Name,
+                    failures.Count);
+                throw new WorkflowOperationException(
+                    message,
+                    failures.Count == 1 ? failures[0] : new AggregateException(failures),
+                    foundry.ExecutionId,
+                    foundry.CurrentWorkflow?.Id,
+                    Name,
+                    Id);
+            }
         }
 
         private async Task<object?> ForgeOperationAsync(IWorkflowOperation operation, object? inputData, object? splitInputCache, int index, IWorkflowFoundry foundry, CancellationToken cancellationToken)

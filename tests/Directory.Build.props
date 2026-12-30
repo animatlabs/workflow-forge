@@ -1,8 +1,18 @@
 <Project>
   <Import Project="../src/Directory.Build.props" />
 
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
+    <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
+    <!-- CodeCoverage pulls STJ 10.0.10 (NU1903); pin tests to patched 10.0.16 (same as samples). -->
+    <PackageReference Include="System.Text.Json" VersionOverride="10.0.16" />
+  </ItemGroup>
+
   <PropertyGroup>
+    <OutputType>Exe</OutputType>
     <SonarQubeExclude>true</SonarQubeExclude>
     <SonarQubeTestProject>true</SonarQubeTestProject>
+    <!-- xUnit v3 analyzers: adopt TestContext.Current.CancellationToken incrementally (issue backlog). -->
+    <NoWarn>$(NoWarn);xUnit1051</NoWarn>
   </PropertyGroup>
 </Project>

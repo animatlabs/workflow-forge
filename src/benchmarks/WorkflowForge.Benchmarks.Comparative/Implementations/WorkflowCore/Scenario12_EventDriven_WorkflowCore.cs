@@ -53,6 +53,8 @@ public class Scenario12_EventDriven_WorkflowCore : IWorkflowScenario
             Task.Delay(TimeSpan.FromSeconds(5))
         ) == completionSource.Task;
 
+        data.EventGate.Dispose();
+
         return new ScenarioResult
         {
             Success = completedInTime && data.IsComplete && data.EventReceived,

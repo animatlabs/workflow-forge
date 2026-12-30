@@ -29,7 +29,29 @@ def ratio_str(a: float | None, b: float | None) -> str:
     return f"**{b / a:.1f}x faster**"
 
 
+def ratio_x(a: float | None, b: float | None) -> str:
+    """Whole-number ratio formatted like every other ratio in the docs (.0f rounding,
+    not int() truncation — 555.8x must read 556x, matching speed_range/_format_ratio)."""
+    if not a or not b or a <= 0:
+        return "N/A"
+    return f"{b / a:.0f}"
+
+
+def ratio_label(a: float | None, b: float | None) -> str:
+    """Whole-number ratio with the 'x' suffix, or 'N/A' when the data is missing."""
+    value = ratio_x(a, b)
+    return "N/A" if value == "N/A" else f"{value}x"
+
+
 BENCH_RUN_ALL_TFMS = "dotnet run -c Release -f net48 -f net8.0 -f net10.0"
+
+# Version/date stamped into the benchmark docs. These describe the benchmark run
+# whose extracted data this script applies (benchmark_extract.json) — NOT the repo
+# version in src/Directory.Build.props, which runs ahead of the published data
+# (2.3.0 docs still report the 2.2.0 run until a new published run lands).
+BENCHMARK_DATA_VERSION = "2.2.0"
+BENCHMARK_DATA_MONTH = "September 2026"
+BENCHMARK_RUN_DATE = "September 15, 2026"
 
 
 def _chart_time_label(us: float | None) -> str:
@@ -94,7 +116,7 @@ def _state_machine_vchart_inner(s9: dict) -> str:
 def patch_state_machine_vcharts(text: str, s9: dict) -> str:
     inner = _state_machine_vchart_inner(s9)
     return re.sub(
-        r'(<div class="perf-vchart-title">State Machine[^<]*</div>\s*'
+        r'(<div class="perf-vchart-title">State Transitions[^<]*</div>\s*'
         r'<div class="perf-vchart-subtitle">[^<]*</div>\s*'
         r'<div class="perf-vchart-container">)\s*.*?\s*(</div>\s*'
         r'<div class="perf-vchart-legend">)',
@@ -142,10 +164,7 @@ def multi_runtime_table(canon: dict, delay: bool = False) -> str:
         wf = fmt_us(row["wf_us"], delay)
         wc = fmt_us(row["wc_us"], delay) if row.get("wc_us") else "N/A"
         elsa = fmt_us(row["elsa_us"], delay) if row.get("elsa_us") else "N/A†"
-        if key == "net48":
-            lines.append(f"| {label} | {wf} | {wc} | {elsa} |")
-        else:
-            lines.append(f"| {label} | {wf} | {wc} | {elsa} |")
+        lines.append(f"| {label} | {wf} | {wc} | {elsa} |")
     return "\n".join(lines)
 
 
@@ -217,7 +236,7 @@ def generate_scenario_breakdown(comp: dict) -> str:
         (6, "Error Handling", "Exception handling and error propagation", None, None),
         (7, "Creation Overhead", "Workflow instantiation cost only", None, None),
         (8, "Complete Lifecycle", "Create, execute, and dispose workflow", None, None),
-        (9, "State Machine", "State machine with conditional transitions (5, 10, 25)", "25 transitions", "Transitions"),
+        (9, "State Transitions", "Repeated state transitions in a counted loop (5, 10, 25). Despite the historical name, this scenario exercises no branching state machine — each arm runs a counter loop, so read it as a transition-throughput number rather than a state-machine number.", "25 transitions", "Transitions"),
         (10, "Long Running", "Long-running operations with delays (delay-bound scenario)", "5 ops, 5ms delay", "Ops/Delay"),
         (11, "Parallel Execution", "Parallel operations within workflow (4, 8, 16 ops)", "16 ops", "Operations"),
         (12, "Event-Driven", "Event-driven workflow execution with delays", "1ms delay", "Delay"),
@@ -308,7 +327,7 @@ def generate_advantage_summary(comp: dict) -> str:
             "",
             "### Reading the summary table",
             "",
-            f"1. **State machine** carries the widest execution spread we recorded (**{scenario_advantage_ranges(comp['scenarios']['9'], 9)[0]}** in the sweep).",
+            f"1. **State transitions** carries the widest execution spread we recorded (**{scenario_advantage_ranges(comp['scenarios']['9'], 9)[0]}** in the sweep).",
             "2. **Concurrent** work stays in a high multiple band vs Elsa on the runtimes listed.",
             "3. **Long running** and **event-driven** rows are delay-heavy; the standout delta there is allocation.",
             "4. On .NET 10.0 and 8.0, WorkflowForge reported less allocated memory in every row we logged (Elsa omitted on .NET Framework 4.8).",
@@ -328,7 +347,7 @@ def patch_competitive_analysis(comp: dict) -> None:
     smax = int(bands["speed_max"])
     mmax = int(bands["mem_max"])
     s9 = comp["scenarios"]["9"]["canonical"]["net10"]
-    max_state = int(s9["elsa_us"] / s9["wf_us"]) if s9["elsa_us"] and s9["wf_us"] else smax
+    max_state = ratio_label(s9["wf_us"], s9["elsa_us"]) if s9["elsa_us"] and s9["wf_us"] else f"{smax}x"
     s7 = comp["scenarios"]["7"]["canonical"]["net10"]
     min_exec = fmt_us(s7["wf_us"])
 
@@ -338,15 +357,35 @@ def patch_competitive_analysis(comp: dict) -> None:
         text,
         count=1,
     )
-    text = re.sub(r"\*\*Version\*\*: 2\.1\.1", "**Version**: 2.2.0", text)
-    text = re.sub(r"\*\*Analysis Date\*\*: March 2026", "**Analysis Date**: September 2026", text)
-    text = re.sub(r"- WorkflowForge 2\.1\.1", "- WorkflowForge 2.2.0", text)
+    text = re.sub(
+        r"\*\*Version\*\*: \d+\.\d+\.\d+",
+        f"**Version**: {BENCHMARK_DATA_VERSION}",
+        text,
+        count=1,
+    )
+    text = re.sub(
+        r"\*\*Analysis Date\*\*: [A-Z][a-z]+ \d{4}",
+        f"**Analysis Date**: {BENCHMARK_DATA_MONTH}",
+        text,
+        count=1,
+    )
+    text = re.sub(
+        r"- WorkflowForge \d+\.\d+\.\d+",
+        f"- WorkflowForge {BENCHMARK_DATA_VERSION}",
+        text,
+        count=1,
+    )
     text = re.sub(
         r"\*\*BenchmarkDotNet\*\*: v0\.15\.8 \(50 iterations, 5 warmup\)",
         "**BenchmarkDotNet**: v0.15.8 (10 iterations per job)",
         text,
     )
-    text = re.sub(r"\*\*Benchmark Run\*\*: March 7, 2026", "**Benchmark Run**: September 15, 2026", text)
+    text = re.sub(
+        r"\*\*Benchmark Run\*\*: [A-Z][a-z]+ \d+, \d{4}",
+        f"**Benchmark Run**: {BENCHMARK_RUN_DATE}",
+        text,
+        count=1,
+    )
 
     text = re.sub(
         r"Across twelve benchmark scenarios[^\n]+\n",
@@ -359,11 +398,11 @@ def patch_competitive_analysis(comp: dict) -> None:
 
     text = re.sub(
         r"\| \*\*Max Speed Advantage\*\* \| 511x[^\|]+\|",
-        f"| **Max Speed Advantage** | {max_state}x faster (State Machine 25 transitions, .NET 10.0) |",
+        f"| **Max Speed Advantage** | {max_state} faster (State Transitions 25 transitions, .NET 10.0) |",
         text,
     )
     text = re.sub(
-        r"\| \*\*Max Memory Advantage\*\* \| 575x[^\|]+\|",
+        r"\| \*\*Max Memory Advantage\*\* \| 533x[^\|]+\|",
         f"| **Max Memory Advantage** | {mmax}x less allocation (Parallel 16 ops, .NET 10.0) |",
         text,
     )
@@ -375,11 +414,11 @@ def patch_competitive_analysis(comp: dict) -> None:
 
     text = re.sub(
         r'<div class="perf-stat-value">511x</div>',
-        f'<div class="perf-stat-value">{max_state}x</div>',
+        f'<div class="perf-stat-value">{max_state}</div>',
         text,
     )
     text = re.sub(
-        r'<div class="perf-stat-value">575x</div>',
+        r'<div class="perf-stat-value">584x</div>',
         f'<div class="perf-stat-value">{mmax}x</div>',
         text,
     )
@@ -390,7 +429,7 @@ def patch_competitive_analysis(comp: dict) -> None:
         count=1,
     )
 
-    # Executive comparison table (state machine, concurrent, sequential)
+    # Executive comparison table (state transitions, concurrent, sequential)
     def exec_row(rt_key, rt_label, scen_n, param_label):
         c = comp["scenarios"][str(scen_n)]["canonical"][rt_key]
         adv = ex.speed_range(c["wf_us"], c["wc_us"], c["elsa_us"])
@@ -404,9 +443,9 @@ def patch_competitive_analysis(comp: dict) -> None:
         [
             "| Runtime | Scenario | WorkflowForge | Workflow Core | Elsa | WF Advantage |",
             "|---------|----------|---------------|---------------|------|--------------|",
-            exec_row("net10", ".NET 10.0", 9, "State Machine (25)"),
-            exec_row("net8", ".NET 8.0", 9, "State Machine (25)"),
-            exec_row("net48", ".NET FX 4.8", 9, "State Machine (25)"),
+            exec_row("net10", ".NET 10.0", 9, "State Transitions (25)"),
+            exec_row("net8", ".NET 8.0", 9, "State Transitions (25)"),
+            exec_row("net48", ".NET FX 4.8", 9, "State Transitions (25)"),
             exec_row("net10", ".NET 10.0", 5, "Concurrent (8 wf)"),
             exec_row("net8", ".NET 8.0", 5, "Concurrent (8 wf)"),
             exec_row("net48", ".NET FX 4.8", 5, "Concurrent (8 wf)"),
@@ -518,7 +557,7 @@ def fmt_internal_us(v: float | None) -> str:
         return f"{v / 1000:.1f}ms"
     if v >= 1:
         return f"{v:.1f}μs"
-    return f"{v * 1000:.1f}ns" if v < 1 else f"{v:.2f}μs"
+    return f"{v * 1000:.1f}ns"
 
 
 def iget(bench: dict, method: str, rt: str, **params: int) -> dict:
@@ -542,13 +581,23 @@ def patch_internal_benchmarks(internal: dict) -> None:
     path = ROOT / "docs" / "performance" / "internal-benchmarks.md"
     text = path.read_text(encoding="utf-8")
 
-    text = re.sub(r"\*\*Version\*\*: 2\.1\.1", "**Version**: 2.2.0", text)
+    text = re.sub(
+        r"\*\*Version\*\*: \d+\.\d+\.\d+",
+        f"**Version**: {BENCHMARK_DATA_VERSION}",
+        text,
+        count=1,
+    )
     text = re.sub(
         r"\*\*Methodology\*\*: 50 iterations per benchmark, 5 warmup iterations",
         "**Methodology**: 10 iterations per benchmark job",
         text,
     )
-    text = re.sub(r"\*\*Last Updated\*\*: March 6, 2026", "**Last Updated**: September 15, 2026", text)
+    text = re.sub(
+        r"\*\*Last Updated\*\*: [A-Z][a-z]+ \d+, \d{4}",
+        f"**Last Updated**: {BENCHMARK_RUN_DATE}",
+        text,
+        count=1,
+    )
     text = re.sub(r"Median numbers \(50 iterations\):", "Median numbers (10 iterations per job):", text)
     text = text.replace("50 iterations", "10 iterations")
 
@@ -593,7 +642,6 @@ def patch_internal_benchmarks(internal: dict) -> None:
         m48 = iget(tp, pattern, "net48", OperationCount=oc)
         alloc = m8.get("alloc")
         alloc_s = f"{alloc:,} B" if alloc is not None else "—"
-        note_col = f" | {note}" if note else ""
         if note:
             return (
                 f"| {pattern} | {fmt_internal_us(m8['median_us'])} | {fmt_internal_us(m10['median_us'])} | "
@@ -683,25 +731,6 @@ def patch_internal_benchmarks(internal: dict) -> None:
             "| Allocations | .NET 8.0 Memory | .NET 10.0 Memory |",
             "|-------------|----------------|-----------------|",
             *mem_scale_rows,
-        ]
-    )
-
-    def conc_row(method: str, cw: int, opw: int) -> str:
-        m8 = iget(conc, method, "net8", ConcurrentWorkflowCount=cw, OperationsPerWorkflow=opw)
-        m10 = iget(conc, method, "net10", ConcurrentWorkflowCount=cw, OperationsPerWorkflow=opw)
-        m48 = iget(conc, method, "net48", ConcurrentWorkflowCount=cw, OperationsPerWorkflow=opw)
-        return (
-            f"| {method} | {fmt_internal_us(m8['median_us'])} | {fmt_internal_us(m10['median_us'])} | "
-            f"{fmt_internal_us(m48['median_us'])} |"
-        )
-
-    conc_table_8 = "\n".join(
-        [
-            "| Pattern | .NET 8.0 | .NET 10.0 | .NET FX 4.8 |",
-            "|---------|----------|-----------|-------------|",
-            conc_row("SequentialWorkflows", 8, 5),
-            conc_row("ConcurrentWorkflows", 8, 5),
-            conc_row("ParallelWorkflows", 8, 5),
         ]
     )
 
@@ -795,18 +824,6 @@ def sync_summaries(comp: dict) -> None:
         s1["net8"]["wf_us"], s1["net8"]["wc_us"], s1["net8"]["elsa_us"]
     )
 
-    readme_table = (
-        f"| .NET 10.0 | {fmt_us(s9['net10']['wf_us'])} | "
-        f"{fmt_us(s9['net10']['wc_us'])} ({int(s9['net10']['wc_us']/s9['net10']['wf_us'])}x) | "
-        f"{fmt_us(s9['net10']['elsa_us'])} ({int(s9['net10']['elsa_us']/s9['net10']['wf_us'])}x) |"
-    )
-
-    seq_row = (
-        f"| .NET 10.0 | {fmt_us(s1['net10']['wf_us'])} | "
-        f"{fmt_us(s1['net10']['wc_us'])} ({ratio_10_seq.replace('x','')}) | "
-        f"{fmt_us(s1['net10']['elsa_us'])} |"
-    )
-
     band_str = f"{smin}–{smax}"
     mem_band = f"{mmin}–{mmax}"
     band_speed = band_str
@@ -819,28 +836,28 @@ def sync_summaries(comp: dict) -> None:
         ("13–511x", f"{band_speed.replace('–', '-')}x"),
         ("9–583×", f"{band_speed}×"),
         ("9-583×", f"{band_speed.replace('–', '-')}×"),
-        ("9–583x", f"{band_speed.replace('–', '-')}x"),
-        ("9-583x", f"{band_speed.replace('–', '-')}x"),
         ("13x–583x", f"{band_speed.replace('–', '-')}x"),
         ("13x-583x", f"{band_speed.replace('–', '-')}x"),
-        ("6-575×", f"{band_mem}×"),
-        ("6–575×", f"{band_mem}×"),
-        ("6-575x", f"{band_mem.replace('–', '-')}x"),
-        ("6–575x", f"{band_mem.replace('–', '-')}x"),
-        ("6–533×", f"{band_mem}×"),
-        ("6-533×", f"{band_mem.replace('–', '-')}×"),
-        ("6x–575x", f"{band_mem.replace('–', '-')}x"),
-        ("6x-575x", f"{band_mem.replace('–', '-')}x"),
+        ("9–583x", f"{band_speed.replace('–', '-')}x"),
+        ("9-583x", f"{band_speed.replace('–', '-')}x"),
         ("2–584×", f"{band_speed}×"),
         ("2-584×", f"{band_speed.replace('–', '-')}×"),
         ("2–584x", f"{band_speed.replace('–', '-')}x"),
         ("2-584x", f"{band_speed.replace('–', '-')}x"),
+        ("6-575×", f"{band_mem}×"),
+        ("6–575×", f"{band_mem}×"),
+        ("6-575x", f"{band_mem.replace('–', '-')}x"),
+        ("6–575x", f"{band_mem.replace('–', '-')}x"),
+        ("6-533×", f"{band_mem}×"),
+        ("6-533×", f"{band_mem.replace('–', '-')}×"),
+        ("6x–533x", f"{band_mem.replace('–', '-')}x"),
+        ("6x-533x", f"{band_mem.replace('–', '-')}x"),
         ("511×", f"{int(round(smax))}×"),
         ("511x", f"{int(round(smax))}x"),
         ("50 iterations", "10 iterations per job"),
         ("50 iteration", "10 iteration"),
         ("(50 iterations each)", "(10 iterations per job)"),
-        ("305–511×", f"{int(s9['net8']['wc_us']/s9['net8']['wf_us'])}–{int(s9['net10']['elsa_us']/s9['net10']['wf_us'])}×"),
+        ("305–511×", f"{ratio_x(s9['net8']['wf_us'], s9['net8']['wc_us'])}–{ratio_x(s9['net10']['wf_us'], s9['net10']['elsa_us'])}×"),
     ]
 
     for rel in [
@@ -856,52 +873,53 @@ def sync_summaries(comp: dict) -> None:
     ]:
         patch_file(rel, common_old_new)
 
-    # README benchmark tables (state machine + sequential)
+    # README benchmark tables (state transitions + sequential). Anchors must match the
+    # current README rows exactly or the sub silently no-ops and the rows go stale.
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     readme = re.sub(
         r"\| \.NET 10\.0 \| [^|]+μs \| [^|]+μs \([^)]+\) \| [^|]+μs \([^)]+\) \|",
         f"| .NET 10.0 | {fmt_us(s9['net10']['wf_us'])} | "
-        f"{fmt_us(s9['net10']['wc_us'])} ({int(s9['net10']['wc_us']/s9['net10']['wf_us'])}x) | "
-        f"{fmt_us(s9['net10']['elsa_us'])} ({int(s9['net10']['elsa_us']/s9['net10']['wf_us'])}x) |",
+        f"{fmt_us(s9['net10']['wc_us'])} ({ratio_x(s9['net10']['wf_us'], s9['net10']['wc_us'])}x) | "
+        f"{fmt_us(s9['net10']['elsa_us'])} ({ratio_x(s9['net10']['wf_us'], s9['net10']['elsa_us'])}x) |",
         readme,
     )
     readme = re.sub(
-        r"\| \.NET 8\.0 \| 71μs \| 21,683μs \(305x\) \| 34,426μs \(485x\) \|",
+        r"\| \.NET 8\.0 \| 59\.7μs \| 13798μs \(231x\) \| 33184μs \(556x\) \|",
         f"| .NET 8.0 | {fmt_us(s9['net8']['wf_us'])} | "
-        f"{fmt_us(s9['net8']['wc_us'])} ({int(s9['net8']['wc_us']/s9['net8']['wf_us'])}x) | "
-        f"{fmt_us(s9['net8']['elsa_us'])} ({int(s9['net8']['elsa_us']/s9['net8']['wf_us'])}x) |",
+        f"{fmt_us(s9['net8']['wc_us'])} ({ratio_x(s9['net8']['wf_us'], s9['net8']['wc_us'])}x) | "
+        f"{fmt_us(s9['net8']['elsa_us'])} ({ratio_x(s9['net8']['wf_us'], s9['net8']['elsa_us'])}x) |",
         readme,
     )
     readme = re.sub(
-        r"\| \.NET FX 4\.8 \| 61μs \| 18,486μs \(303x\) \| N/A \|",
+        r"\| \.NET FX 4\.8 \| 55\.9μs \| 15166μs \(272x\) \| N/A \|",
         f"| .NET FX 4.8 | {fmt_us(s9['net48']['wf_us'])} | "
-        f"{fmt_us(s9['net48']['wc_us'])} ({int(s9['net48']['wc_us']/s9['net48']['wf_us'])}x) | N/A |",
+        f"{fmt_us(s9['net48']['wc_us'])} ({ratio_x(s9['net48']['wf_us'], s9['net48']['wc_us'])}x) | N/A |",
         readme,
     )
     readme = re.sub(
-        r"\| \.NET 10\.0 \| 422μs \| 13,828μs \(33x\) \| 18,676μs \(44x\) \|",
+        r"\| \.NET 10\.0 \| 119μs \| 7074μs \(60-186x\) \| 22028μs \|",
         f"| .NET 10.0 | {fmt_us(s1['net10']['wf_us'])} | "
         f"{fmt_us(s1['net10']['wc_us'])} ({ratio_10_seq}) | "
         f"{fmt_us(s1['net10']['elsa_us'])} |",
         readme,
     )
     readme = re.sub(
-        r"\| \.NET 8\.0 \| 377μs \| 9,879μs \(26x\) \| 19,168μs \(51x\) \|",
+        r"\| \.NET 8\.0 \| 127μs \| 5661μs \(45-144x\) \| 18257μs \|",
         f"| .NET 8.0 | {fmt_us(s1['net8']['wf_us'])} | "
         f"{fmt_us(s1['net8']['wc_us'])} ({ratio_8_seq}) | "
         f"{fmt_us(s1['net8']['elsa_us'])} |",
         readme,
     )
     readme = re.sub(
-        r"\| \.NET FX 4\.8 \| 122μs \| 6,743μs \(55x\) \| N/A \|",
+        r"\| \.NET FX 4\.8 \| 110μs \| 5896μs \(54x\) \| N/A \|",
         f"| .NET FX 4.8 | {fmt_us(s1['net48']['wf_us'])} | "
-        f"{fmt_us(s1['net48']['wc_us'])} ({int(s1['net48']['wc_us']/s1['net48']['wf_us'])}x) | N/A |",
+        f"{fmt_us(s1['net48']['wc_us'])} ({ratio_x(s1['net48']['wf_us'], s1['net48']['wc_us'])}x) | N/A |",
         readme,
     )
     peak_elsa_sm = int(round(s9["net10"]["elsa_us"] / s9["net10"]["wf_us"]))
     readme = re.sub(
-        r"On \*\*\.NET 10\.0\*\*, state machine vs\. Elsa reaches \*\*\d+×\*\*\.",
-        f"On **.NET 10.0**, state machine vs. Elsa reaches **{peak_elsa_sm}×**.",
+        r"On \*\*\.NET 10\.0\*\*, state transitions vs\. Elsa reaches \*\*\d+×\*\*\.",
+        f"On **.NET 10.0**, state transitions vs. Elsa reaches **{peak_elsa_sm}×**.",
         readme,
     )
     (ROOT / "README.md").write_text(readme, encoding="utf-8")
@@ -934,8 +952,8 @@ def sync_summaries(comp: dict) -> None:
     )
     peak_sm = peak_elsa_sm
     pt = re.sub(
-        r"Peak ratio in our log: \*\*\d+x\*\* wall time \(state machine vs Elsa, \.NET 10\.0\)",
-        f"Peak ratio in our log: **{peak_sm}x** wall time (state machine vs Elsa, .NET 10.0)",
+        r"Peak ratio in our log: \*\*\d+x\*\* wall time \(state transitions vs Elsa, \.NET 10\.0\)",
+        f"Peak ratio in our log: **{peak_sm}x** wall time (state transitions vs Elsa, .NET 10.0)",
         pt,
     )
     pt = re.sub(
@@ -945,13 +963,13 @@ def sync_summaries(comp: dict) -> None:
     )
     s7_net10 = comp["scenarios"]["7"]["canonical"]["net10"]["wf_us"]
     pt = re.sub(
-        r'<div class="perf-stat-value">\d+x</div>\s*\n\s*<div class="perf-stat-label">Faster \(State Machine',
-        f'<div class="perf-stat-value">{peak_sm}x</div>\n    <div class="perf-stat-label">Faster (State Machine',
+        r'<div class="perf-stat-value">\d+x</div>\s*\n\s*<div class="perf-stat-label">Faster \(State Transitions',
+        f'<div class="perf-stat-value">{peak_sm}x</div>\n    <div class="perf-stat-label">Faster (State Transitions',
         pt,
         count=1,
     )
     pt = re.sub(
-        r'<div class="perf-stat-value">575x</div>',
+        r'<div class="perf-stat-value">584x</div>',
         f'<div class="perf-stat-value">{mmax}x</div>',
         pt,
         count=1,
@@ -975,10 +993,10 @@ def sync_summaries(comp: dict) -> None:
         core,
     )
     core = re.sub(
-        r"\| State machine \(25\) \| [^\n]+ \|",
-        f"| State machine (25) | {fmt_us(s9['net8']['wf_us'])} | {fmt_us(s9['net8']['wc_us'])} | "
+        r"\| State Transitions \(25\) \| [^\n]+ \|",
+        f"| State Transitions (25) | {fmt_us(s9['net8']['wf_us'])} | {fmt_us(s9['net8']['wc_us'])} | "
         f"{fmt_us(s9['net8']['elsa_us'])} | "
-        f"{int(s9['net8']['wc_us']/s9['net8']['wf_us'])}–{int(s9['net8']['elsa_us']/s9['net8']['wf_us'])}× |",
+        f"{ratio_x(s9['net8']['wf_us'], s9['net8']['wc_us'])}–{ratio_x(s9['net8']['wf_us'], s9['net8']['elsa_us'])}× |",
         core,
     )
     core = re.sub(
@@ -988,47 +1006,49 @@ def sync_summaries(comp: dict) -> None:
         core,
     )
     core = re.sub(
-        r"up to \*\*\d+×\*\* \(\.NET 10\.0 state machine\)",
-        f"up to **{peak_elsa_sm}×** (.NET 10.0 state machine vs Elsa)",
+        r"up to \*\*\d+×\*\* \(\.NET 10\.0 state transitions vs Elsa\)",
+        f"up to **{peak_elsa_sm}×** (.NET 10.0 state transitions vs Elsa)",
         core,
     )
     core = re.sub(
-        r"up to \d+× on \.NET 10\.0 \(state machine\)",
-        f"up to {peak_elsa_sm}× on .NET 10.0 (state machine vs Elsa)",
+        r"up to \d+× on \.NET 10\.0 \(state transitions vs Elsa\)",
+        f"up to {peak_elsa_sm}× on .NET 10.0 (state transitions vs Elsa)",
         core,
     )
     (ROOT / "src/core/WorkflowForge/README.md").write_text(core, encoding="utf-8")
 
     idx = (ROOT / "docs/index.md").read_text(encoding="utf-8")
     idx = re.sub(
-        r'<div class="perf-stat-value">575x</div>',
+        r'<div class="perf-stat-value">584x</div>',
         f'<div class="perf-stat-value">{mmax}x</div>',
         idx,
     )
+    # Anchor is value-agnostic: the stat is the minimum execution time, and the
+    # current CSV value is substituted on every run.
     idx = re.sub(
-        r'<div class="perf-stat-value">8\.75μs</div>',
+        r'<div class="perf-stat-value">[\d.]+μs</div>',
         f'<div class="perf-stat-value">{fmt_us(comp["scenarios"]["7"]["canonical"]["net10"]["wf_us"])}</div>',
         idx,
     )
     for rt_key, rt_label in [("net10", ".NET 10.0"), ("net8", ".NET 8.0"), ("net48", ".NET FX 4.8")]:
         c9 = s9[rt_key]
-        wc_r = int(c9["wc_us"] / c9["wf_us"]) if c9["wc_us"] else 0
-        el_r = int(c9["elsa_us"] / c9["wf_us"]) if c9.get("elsa_us") else 0
+        wc_r = ratio_x(c9["wc_us"], c9["wf_us"]) if c9["wc_us"] else "0"
+        el_r = ratio_x(c9["elsa_us"], c9["wf_us"]) if c9.get("elsa_us") else "0"
         mem_r = ex.mem_range(c9["wf_alloc"], c9["wc_alloc"], c9.get("elsa_alloc"))
         old = (
-            f"| {rt_label} | **State Machine** | 455x faster | 583x faster | 46-249x less |"
+            f"| {rt_label} | **State Transitions** | 289x faster | 584x faster | 44-250x less |"
             if rt_key == "net10"
-            else f"| {rt_label} | **State Machine** | 305x faster | 485x faster | 46-248x less |"
+            else f"| {rt_label} | **State Transitions** | 231x faster | 556x faster | 45-252x less |"
             if rt_key == "net8"
-            else f"| {rt_label} | **State Machine** | 303x faster | N/A† | 57x less |"
+            else f"| {rt_label} | **State Transitions** | 272x faster | N/A† | 54x less |"
         )
         new = (
-            f"| {rt_label} | **State Machine** | {wc_r}x faster | {el_r}x faster | {mem_r} less |"
+            f"| {rt_label} | **State Transitions** | {wc_r}x faster | {el_r}x faster | {mem_r} less |"
             if rt_key != "net48"
-            else f"| {rt_label} | **State Machine** | {wc_r}x faster | N/A† | {mem_r} less |"
+            else f"| {rt_label} | **State Transitions** | {wc_r}x faster | N/A† | {mem_r} less |"
         )
         if rt_key == "net48":
-            new = f"| {rt_label} | **State Machine** | {wc_r}x faster | N/A† | {mem_r} less |"
+            new = f"| {rt_label} | **State Transitions** | {wc_r}x faster | N/A† | {mem_r} less |"
         idx = idx.replace(old, new)
 
     c5_10 = s5["net10"]
@@ -1055,7 +1075,6 @@ def sync_summaries(comp: dict) -> None:
 
     wf10 = fmt_us(s9["net10"]["wf_us"])
     wc10 = f"{s9['net10']['wc_us']/1000:.1f}ms"
-    el10 = f"{s9['net10']['elsa_us']/1000:.1f}ms"
     idx = re.sub(
         r'<div class="perf-vchart-val">65μs</div>',
         f'<div class="perf-vchart-val">{wf10}</div>',

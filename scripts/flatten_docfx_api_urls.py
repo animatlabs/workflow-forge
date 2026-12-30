@@ -158,14 +158,51 @@ def _remove_nested_api_dir(api_dir: Path) -> None:
         shutil.rmtree(nested)
 
 
+MANIFEST_NAME = ".flattened-manifest.json"
+
+
+def _manifest_path(api_dir: Path) -> Path:
+    return api_dir / MANIFEST_NAME
+
+
+def _read_manifest(api_dir: Path) -> set[str]:
+    path = _manifest_path(api_dir)
+    if not path.is_file():
+        return set()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return set()
+    return {name for name in data.get("promoted", []) if isinstance(name, str)}
+
+
+def _write_manifest(api_dir: Path, names: set[str]) -> None:
+    _manifest_path(api_dir).write_text(
+        json.dumps({"promoted": sorted(names)}, indent=2) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+
+
 def flatten(api_dir: Path) -> None:
     nested = api_dir / NESTED
     if nested.is_dir():
+        owned = _read_manifest(api_dir)
+        promoted: set[str] = set()
         for html in nested.glob("*.html"):
             target = api_dir / html.name
-            if target.exists() and target.name != html.name:
-                raise RuntimeError(f"flatten collision: {target}")
+            # toc.html/toc.json at the api root are DocFX's own navbar outputs; the
+            # flattener intentionally replaces them with the promoted type toc. They
+            # are owned by this pipeline, not a foreign file.
+            pipeline_owned = html.name in {"toc.html", "toc.json"}
+            if target.exists() and html.name not in owned and not pipeline_owned:
+                # A file this script did not produce occupies the destination. Overwriting
+                # it silently is data loss, so stop. (The previous `target.name != html.name`
+                # comparison was always false — target is built from html.name.)
+                raise RuntimeError(f"flatten collision: {target} already exists (from {html})")
             shutil.move(str(html), str(target))
+            promoted.add(html.name)
+        _write_manifest(api_dir, promoted)
 
     _promote_type_toc(api_dir)
     _remove_nested_api_dir(api_dir)

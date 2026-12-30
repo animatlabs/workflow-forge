@@ -32,16 +32,21 @@ namespace WorkflowForge.Extensions.Validation.Options
 
         /// <summary>
         /// Gets or sets whether to ignore validation failures.
-        /// When true, validation errors are logged but don't stop workflow execution.
-        /// When false, validation failures throw WorkflowValidationException.
+        /// When true, validation errors are logged but do not stop workflow execution; this requires
+        /// <see cref="ThrowOnValidationError"/> to be false — setting both to true is a rejected
+        /// combination that <see cref="Validate"/> reports (and registration throws on).
+        /// When false, validation failures throw WorkflowValidationException when
+        /// <see cref="ThrowOnValidationError"/> is also true.
         /// Default is false (strict validation).
         /// </summary>
         public bool IgnoreValidationFailures { get; set; } = false;
 
         /// <summary>
         /// Gets or sets whether to throw exceptions on validation errors.
-        /// When true, throws WorkflowValidationException on validation failure.
-        /// When false, logs error and continues (requires IgnoreValidationFailures = true).
+        /// When true, throws WorkflowValidationException on validation failure; this requires
+        /// <see cref="IgnoreValidationFailures"/> to be false — setting both to true is a rejected
+        /// combination that <see cref="Validate"/> reports (and registration throws on).
+        /// When false, logs the error and continues execution.
         /// Default is true.
         /// </summary>
         public bool ThrowOnValidationError { get; set; } = true;

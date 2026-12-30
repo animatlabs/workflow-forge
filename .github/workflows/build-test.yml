@@ -26,7 +26,8 @@ permissions: {}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A workflow_dispatch run may be a manual NuGet publish; never cancel it mid-flight.
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
   build-linux:
@@ -78,6 +79,7 @@ jobs:
       run: dotnet restore WorkflowForge.sln
 
     - name: Build and Test with SonarCloud
+      id: sonar_build
       if: ${{ env.SONAR_TOKEN != '' }}
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -87,22 +89,34 @@ jobs:
           /o:"animatlabs" \
           /d:sonar.token="${SONAR_TOKEN}" \
           /d:sonar.host.url="https://sonarcloud.io" \
-          /d:sonar.cs.opencover.reportsPaths="**/TestResults/**/coverage.opencover.xml" \
+          /d:sonar.cs.vscoveragexml.reportsPaths="**/TestResults/**/*.xml" \
           /d:sonar.exclusions="**/src/benchmarks/**,**/src/samples/**,**/tests/**,**/docs/**,**/*.js,**/*.css" \
           /d:sonar.coverage.exclusions="**/src/benchmarks/**,**/src/samples/**,**/tests/**" \
           /d:sonar.cpd.exclusions="**/src/benchmarks/**,**/src/samples/**,**/tests/**" \
           /d:sonar.scanner.scanAll=false
         dotnet build WorkflowForge.sln --configuration Release --no-restore
-        dotnet test WorkflowForge.sln --configuration Release --no-build --verbosity normal --logger "trx;LogFileName=test-results-net8.trx" --collect:"XPlat Code Coverage" --framework net8.0 -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
-        dotnet test WorkflowForge.sln --configuration Release --no-build --verbosity normal --logger "trx;LogFileName=test-results-net10.trx" --collect:"XPlat Code Coverage" --framework net10.0 -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
-        dotnet sonarscanner end /d:sonar.token="${SONAR_TOKEN}"
+        dotnet test WorkflowForge.sln --configuration Release --no-build --verbosity normal --framework net8.0 -- --report-trx --report-trx-filename test-results-net8.trx --coverage --coverage-output-format xml
+        dotnet test WorkflowForge.sln --configuration Release --no-build --verbosity normal --framework net10.0 -- --report-trx --report-trx-filename test-results-net10.trx --coverage --coverage-output-format xml
+
+    # Must run even when the build or tests above fail, or the SonarCloud scan never closes.
+    - name: Close SonarCloud scan
+      if: ${{ always() && env.SONAR_TOKEN != '' && steps.sonar_build.outcome != 'skipped' }}
+      run: dotnet sonarscanner end /d:sonar.token="${SONAR_TOKEN}"
+
+    - name: Validate release consistency and samples
+      if: ${{ env.SONAR_TOKEN != '' }}
+      run: |
+        python scripts/verify_release_consistency.py
+        dotnet run --project src/samples/WorkflowForge.Samples.BasicConsole/WorkflowForge.Samples.BasicConsole.csproj -c Release --no-build -f net8.0 -- --validate
 
     - name: Build and Test (without SonarCloud)
       if: ${{ env.SONAR_TOKEN == '' }}
       run: |
         dotnet build WorkflowForge.sln --configuration Release --no-restore
-        dotnet test WorkflowForge.sln --configuration Release --no-build --verbosity normal --logger "trx;LogFileName=test-results-net8.trx" --collect:"XPlat Code Coverage" --framework net8.0 -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
-        dotnet test WorkflowForge.sln --configuration Release --no-build --verbosity normal --logger "trx;LogFileName=test-results-net10.trx" --collect:"XPlat Code Coverage" --framework net10.0 -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
+        dotnet test WorkflowForge.sln --configuration Release --no-build --verbosity normal --framework net8.0
+        dotnet test WorkflowForge.sln --configuration Release --no-build --verbosity normal --framework net10.0
+        python scripts/verify_release_consistency.py
+        dotnet run --project src/samples/WorkflowForge.Samples.BasicConsole/WorkflowForge.Samples.BasicConsole.csproj -c Release --no-build -f net8.0 -- --validate
 
     - name: Publish Sonar links
       if: always() && env.SONAR_TOKEN != ''
@@ -134,7 +148,7 @@ jobs:
       if: always()
       with:
         name: coverage-reports
-        path: '**/TestResults/**/coverage.opencover.xml'
+        path: '**/TestResults/**/*.xml'
 
   build-windows-net48:
     runs-on: windows-latest
@@ -160,7 +174,7 @@ jobs:
     - name: Build and Test (.NET Framework 4.8)
       run: |
         dotnet build WorkflowForge.sln --configuration Release --no-restore
-        dotnet test WorkflowForge.sln --configuration Release --no-build --verbosity minimal --framework net48
+        pwsh -NoProfile -File scripts/run_tests_net48.ps1
 
   release-pack:
     if: github.event_name == 'workflow_dispatch'
@@ -185,11 +199,20 @@ jobs:
     - name: Restore dependencies
       run: dotnet restore WorkflowForge.sln
 
+    - name: Verify release docs consistency
+      run: python scripts/verify_release_consistency.py
+
     - name: Pack
+      env:
+        PACKAGE_VERSION: ${{ github.event.inputs.version }}
       run: |
         VERSION_ARGS=()
-        if [ -n "${{ github.event.inputs.version }}" ]; then
-          VERSION_ARGS=(-p:Version="${{ github.event.inputs.version }}" -p:PackageVersion="${{ github.event.inputs.version }}")
+        if [ -n "$PACKAGE_VERSION" ]; then
+          if ! echo "$PACKAGE_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "Invalid PACKAGE_VERSION: must be SemVer (e.g. 2.3.0 or 2.3.0-rc.1)"
+            exit 1
+          fi
+          VERSION_ARGS=(-p:Version="$PACKAGE_VERSION" -p:PackageVersion="$PACKAGE_VERSION")
         fi
         dotnet build WorkflowForge.sln --configuration Release --no-restore "${VERSION_ARGS[@]}"
         dotnet pack WorkflowForge.sln --configuration Release --no-build --output ./packages "${VERSION_ARGS[@]}"
@@ -276,5 +299,8 @@ jobs:
         NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
       run: |
         Get-ChildItem ./packages -Filter *.nupkg | ForEach-Object {
+          dotnet nuget push $_.FullName --api-key $env:NUGET_API_KEY --source https://api.nuget.org/v3/index.json --skip-duplicate
+        }
+        Get-ChildItem ./packages -Filter *.snupkg | ForEach-Object {
           dotnet nuget push $_.FullName --api-key $env:NUGET_API_KEY --source https://api.nuget.org/v3/index.json --skip-duplicate
         }

@@ -607,7 +607,7 @@ Foundry properties rely on `ConcurrentDictionary`; workflow graphs are immutable
 
 ## Related Documentation
 
-- [API reference](../reference/api-reference.md) · [.NET API]({{ "/api/WorkflowForge.html" | relative_url }})
+- [API Reference]({{ "/api/WorkflowForge.html" | relative_url }})
 - [Operations Guide](../core/operations.md) - Creating custom operations
 - [Event System](../core/events.md) - Working with events
 - [Performance](../performance/performance.md) - Optimization techniques

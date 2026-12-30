@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using WorkflowForge.Abstractions;
 using WorkflowForge.Constants;
+using WorkflowForge.Exceptions;
 using WorkflowForge.Extensions;
 using WorkflowForge.Operations;
 using WorkflowForge.Options.Middleware;
@@ -104,6 +105,18 @@ namespace WorkflowForge.Middleware
                 }
 
                 return result;
+            }
+            catch (WorkflowPausedException)
+            {
+                // A pause is control flow, not a failure.
+                throw;
+            }
+            catch (OperationCanceledException)
+            {
+                // Cancellation is control flow, not a failure: log it as a warning and let it
+                // propagate, mirroring ErrorHandlingMiddleware's treatment.
+                _logger.LogWarning(WorkflowLogMessageConstants.WorkflowExecutionCancelled);
+                throw;
             }
             catch (Exception ex)
             {

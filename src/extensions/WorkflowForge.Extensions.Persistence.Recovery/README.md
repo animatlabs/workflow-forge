@@ -12,6 +12,8 @@ dotnet add package WorkflowForge.Extensions.Persistence.Recovery
 
 Targets .NET Standard 2.0 or later. You need a shared `IWorkflowPersistenceProvider` with the main persistence middleware.
 
+Recovery is **at-least-once** for side effects (including operations re-run after compensation). See [At-least-once execution and recovery](https://github.com/animatlabs/workflow-forge/blob/main/docs/core/at-least-once-execution.md).
+
 ## Quick Start
 
 ```csharp
@@ -51,7 +53,7 @@ await coordinator.ResumeAsync(
 ## Key points
 
 - Replays from index 0; `PersistenceMiddleware` short-circuits operations below the saved `NextOperationIndex`.
-- Retries resume with exponential or fixed backoff; options match what you use at runtime.
+- `MaxRetryAttempts` bounds total execution attempts (the initial attempt plus retries), with exponential or fixed backoff.
 - `IRecoveryCatalog` supports batch resume over many pending executions.
 - Depends on WorkflowForge core and the persistence contracts only.
 
@@ -68,8 +70,7 @@ await coordinator.ResumeAsync(
         "MaxRetryAttempts": 3,
         "BaseDelay": "00:00:01",
         "UseExponentialBackoff": true,
-        "AttemptResume": true,
-        "LogRecoveryAttempts": true
+        "AttemptResume": true
       }
     }
   }
@@ -89,8 +90,7 @@ var options = new RecoveryMiddlewareOptions
     MaxRetryAttempts = 3,
     BaseDelay = TimeSpan.FromSeconds(1),
     UseExponentialBackoff = true,
-    AttemptResume = true,
-    LogRecoveryAttempts = true
+    AttemptResume = true
 };
 
 await smith.ForgeWithRecoveryAsync(
@@ -107,6 +107,7 @@ await smith.ForgeWithRecoveryAsync(
 ```csharp
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using WorkflowForge.Extensions.Persistence.Recovery;
 
 services.AddRecoveryConfiguration(configuration);

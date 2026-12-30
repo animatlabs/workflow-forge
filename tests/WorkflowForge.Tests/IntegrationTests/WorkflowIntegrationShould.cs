@@ -5,8 +5,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using WorkflowForge.Abstractions;
 using WorkflowForge.Exceptions;
+using WorkflowForge.Middleware;
 using WorkflowForge.Operations;
-using Xunit.Abstractions;
+using WorkflowForge.Options.Middleware;
+using WorkflowForge.Testing;
 
 namespace WorkflowForge.Tests.IntegrationTests;
 
@@ -59,13 +61,38 @@ public class WorkflowIntegrationShould
             .Build();
 
         var foundry = WorkflowForge.CreateFoundry("MiddlewareTest");
+        foundry.AddMiddleware(new OrderRecordingMiddleware("Outer", executionLog));
+        foundry.AddMiddleware(new OrderRecordingMiddleware("Inner", executionLog));
         var smith = WorkflowForge.CreateSmith();
 
         // Act
         await smith.ForgeAsync(workflow, foundry);
 
-        // Assert
-        Assert.Contains("MainOp-Execute", executionLog);
+        // Assert - the first middleware added is the outermost layer: it wraps the second,
+        // which wraps the operation, and the unwind runs in reverse order.
+        Assert.Equal(
+            new[] { "Outer-In", "Inner-In", "MainOp-Execute", "Inner-Out", "Outer-Out" },
+            executionLog);
+    }
+
+    [Fact]
+    public async Task ShortCircuitOperation_GivenMiddlewareThatDoesNotInvokeNext()
+    {
+        // Arrange
+        var executionLog = new List<string>();
+        var workflow = WorkflowForge.CreateWorkflow("ShortCircuitTest")
+            .AddOperation(new LoggingOperation("SkippedOp", executionLog))
+            .Build();
+
+        var foundry = WorkflowForge.CreateFoundry("ShortCircuitTest");
+        foundry.AddMiddleware(new ShortCircuitingMiddleware());
+        var smith = WorkflowForge.CreateSmith();
+
+        // Act
+        await smith.ForgeAsync(workflow, foundry);
+
+        // Assert - the operation never ran because the middleware did not invoke next.
+        Assert.Empty(executionLog);
     }
 
     #endregion Basic Integration Tests
@@ -161,17 +188,23 @@ public class WorkflowIntegrationShould
     [Fact]
     public async Task RecoverFromErrors_GivenWorkflowWithErrorHandlingMiddleware()
     {
-        // Arrange
+        // Arrange - swallow-mode error handling lets execution continue past the failing operation
         var workflow = WorkflowForge.CreateWorkflow("ErrorRecoveryTest")
             .AddOperation(new FailingOperation("FailingOp"))
             .AddOperation(new SuccessfulOperation("RecoveryOp"))
             .Build();
 
-        var foundry = WorkflowForge.CreateFoundry("ErrorRecoveryTest");
-        var smith = WorkflowForge.CreateSmith();
+        using var foundry = WorkflowForge.CreateFoundry("ErrorRecoveryTest");
+        foundry.AddMiddleware(new ErrorHandlingMiddleware(
+            TestNullLogger.Instance,
+            new ErrorHandlingMiddlewareOptions { RethrowExceptions = false }));
+        using var smith = WorkflowForge.CreateSmith();
 
-        // Act & Assert - This will fail as expected since we don't have error recovery middleware
-        await Assert.ThrowsAsync<InvalidOperationException>(() => smith.ForgeAsync(workflow, foundry));
+        // Act
+        await smith.ForgeAsync(workflow, foundry);
+
+        // Assert - execution reached RecoveryOp despite FailingOp throwing
+        Assert.True((bool)foundry.Properties["RecoveryOp-executed"]!);
     }
 
     #endregion Error Handling Integration Tests
@@ -195,18 +228,13 @@ public class WorkflowIntegrationShould
         }
 
         var workflow = workflowBuilder.Build();
-        var foundry = WorkflowForge.CreateFoundry("HighVolumeWorkflow");
-        var smith = WorkflowForge.CreateSmith();
+        using var foundry = WorkflowForge.CreateFoundry("HighVolumeWorkflow");
+        using var smith = WorkflowForge.CreateSmith();
 
         // Act
-        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         await smith.ForgeAsync(workflow, foundry);
-        stopwatch.Stop();
 
-        // Assert
-        Assert.True(stopwatch.ElapsedMilliseconds < 15000, $"Expected < 15s, got {stopwatch.ElapsedMilliseconds}ms");
-
-        // Verify all operations executed
+        // Assert - correctness only; throughput expectations belong in the performance lane
         for (int i = 0; i < 50; i++)
         {
             Assert.True(foundry.Properties.ContainsKey($"result{i}"));
@@ -223,14 +251,15 @@ public class WorkflowIntegrationShould
 
         for (int i = 0; i < 10; i++)
         {
+            var index = i;
             tasks.Add(Task.Run(async () =>
             {
-                var workflow = WorkflowForge.CreateWorkflow($"ConcurrentWorkflow-{i}")
+                var workflow = WorkflowForge.CreateWorkflow($"ConcurrentWorkflow-{index}")
                     .AddOperation(new CounterIncrementOperation(sharedCounter))
                     .Build();
 
-                var foundry = WorkflowForge.CreateFoundry($"ConcurrentWorkflow-{i}");
-                var smith = WorkflowForge.CreateSmith();
+                using var foundry = WorkflowForge.CreateFoundry($"ConcurrentWorkflow-{index}");
+                using var smith = WorkflowForge.CreateSmith();
                 await smith.ForgeAsync(workflow, foundry);
             }));
         }
@@ -376,6 +405,34 @@ public class WorkflowIntegrationShould
         {
             _log.Add($"{Name}-Execute");
             return Task.FromResult<object?>("logged");
+        }
+    }
+
+    private class OrderRecordingMiddleware : IWorkflowOperationMiddleware
+    {
+        private readonly string _name;
+        private readonly List<string> _log;
+
+        public OrderRecordingMiddleware(string name, List<string> log)
+        {
+            _name = name;
+            _log = log;
+        }
+
+        public async Task<object?> ExecuteAsync(IWorkflowOperation operation, IWorkflowFoundry foundry, object? inputData, Func<CancellationToken, Task<object?>> next, CancellationToken cancellationToken = default)
+        {
+            _log.Add($"{_name}-In");
+            var result = await next(cancellationToken);
+            _log.Add($"{_name}-Out");
+            return result;
+        }
+    }
+
+    private class ShortCircuitingMiddleware : IWorkflowOperationMiddleware
+    {
+        public Task<object?> ExecuteAsync(IWorkflowOperation operation, IWorkflowFoundry foundry, object? inputData, Func<CancellationToken, Task<object?>> next, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult<object?>(inputData);
         }
     }
 
@@ -567,40 +624,6 @@ public class WorkflowIntegrationShould
         }
     }
 
-    private class ExecutionLoggingMiddleware : IWorkflowOperationMiddleware
-    {
-        private readonly List<string> _log;
-
-        public ExecutionLoggingMiddleware(List<string> log)
-        {
-            _log = log;
-        }
-
-        public async Task<object?> ExecuteAsync(IWorkflowOperation operation, IWorkflowFoundry foundry, object? inputData, Func<CancellationToken, Task<object?>> next, CancellationToken cancellationToken = default)
-        {
-            _log.Add("Middleware-Before");
-            var result = await next(cancellationToken);
-            _log.Add("Middleware-After");
-            return result;
-        }
-    }
-
-    private class ErrorRecoveryMiddleware : IWorkflowOperationMiddleware
-    {
-        public async Task<object?> ExecuteAsync(IWorkflowOperation operation, IWorkflowFoundry foundry, object? inputData, Func<CancellationToken, Task<object?>> next, CancellationToken cancellationToken = default)
-        {
-            try
-            {
-                return await next(cancellationToken);
-            }
-            catch (WorkflowOperationException)
-            {
-                foundry.Properties["error-recovered"] = true;
-                return null; // Continue execution
-            }
-        }
-    }
-
     private class SharedCounter
     {
         private int _value;
@@ -627,7 +650,7 @@ public class WorkflowIntegrationShould
     }
 
     [Fact]
-    public async Task ExecuteDataFlow_GivenDebugSimpleTest()
+    public async Task PropagateProperties_GivenSequentialOperations()
     {
         // Arrange
         var workflow = WorkflowForge.CreateWorkflow("DebugWorkflow")

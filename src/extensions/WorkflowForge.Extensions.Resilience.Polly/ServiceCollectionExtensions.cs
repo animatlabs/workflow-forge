@@ -1,9 +1,11 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Polly;
 using WorkflowForge.Abstractions;
 using WorkflowForge.Extensions.Resilience.Abstractions;
 using WorkflowForge.Extensions.Resilience.Polly.Options;
@@ -16,7 +18,8 @@ namespace WorkflowForge.Extensions.Resilience.Polly
     public static class ServiceCollectionExtensions
     {
         /// <summary>
-        /// Adds Polly resilience services to the service collection.
+        /// Adds Polly resilience services to the service collection. Invalid options are rejected
+        /// with an <see cref="InvalidOperationException"/> at registration time.
         /// </summary>
         /// <param name="services">The service collection.</param>
         /// <param name="configureOptions">Optional configuration action.</param>
@@ -25,25 +28,22 @@ namespace WorkflowForge.Extensions.Resilience.Polly
             this IServiceCollection services,
             Action<PollyMiddlewareOptions>? configureOptions = null)
         {
+            if (services == null)
+                throw new ArgumentNullException(nameof(services));
+
             // Register settings
             var settings = new PollyMiddlewareOptions();
             configureOptions?.Invoke(settings);
+            ValidateOptions(settings);
             services.TryAddSingleton(settings);
 
-            // Register core Polly services
-            services.TryAddSingleton<IPollyResilienceFactory, PollyResilienceFactory>();
-            services.TryAddTransient<IWorkflowResilienceStrategy>(provider =>
-                provider.GetRequiredService<IPollyResilienceFactory>().CreateDefaultStrategy());
-
-            // Register middleware
-            services.TryAddTransient<PollyMiddleware>(provider =>
-                CreateMiddlewareFromSettings(provider, settings));
-
+            RegisterCoreServices(services);
             return services;
         }
 
         /// <summary>
-        /// Adds Polly resilience services using configuration.
+        /// Adds Polly resilience services using configuration. Invalid options are rejected
+        /// with an <see cref="InvalidOperationException"/> at registration time.
         /// </summary>
         /// <param name="services">The service collection.</param>
         /// <param name="configuration">The configuration section.</param>
@@ -54,25 +54,51 @@ namespace WorkflowForge.Extensions.Resilience.Polly
             IConfiguration configuration,
             string? sectionName = null)
         {
-            // Bind configuration
-            var settings = new PollyMiddlewareOptions();
-            configuration.GetSection(sectionName ?? PollyMiddlewareOptions.DefaultSectionName).Bind(settings);
+            if (services == null)
+                throw new ArgumentNullException(nameof(services));
+            if (configuration == null)
+                throw new ArgumentNullException(nameof(configuration));
 
-            return services.AddWorkflowForgePolly(opts =>
-            {
-                opts.Enabled = settings.Enabled;
-                opts.Retry = settings.Retry;
-                opts.CircuitBreaker = settings.CircuitBreaker;
-                opts.Timeout = settings.Timeout;
-                opts.EnableComprehensivePolicies = settings.EnableComprehensivePolicies;
-                opts.DefaultTags = settings.DefaultTags;
-                opts.EnableDetailedLogging = settings.EnableDetailedLogging;
-            });
+            var effectiveSectionName = sectionName ?? PollyMiddlewareOptions.DefaultSectionName;
+
+            // Bind configuration
+            var settings = new PollyMiddlewareOptions(effectiveSectionName);
+            configuration.GetSection(effectiveSectionName).Bind(settings);
+            ValidateOptions(settings);
+            services.TryAddSingleton(settings);
+
+            RegisterCoreServices(services);
+            return services;
         }
 
-        private static PollyMiddleware CreateMiddlewareFromSettings(IServiceProvider provider, PollyMiddlewareOptions settings)
+        private static void RegisterCoreServices(IServiceCollection services)
+        {
+            // Register core Polly services. Both are singletons: Polly circuit breakers only
+            // accumulate state on a shared pipeline instance, so per-resolution transients would
+            // silently disable circuit breaking.
+            services.TryAddSingleton<IPollyResilienceFactory, PollyResilienceFactory>();
+            services.TryAddSingleton<IWorkflowResilienceStrategy>(provider =>
+                provider.GetRequiredService<IPollyResilienceFactory>().CreateDefaultStrategy());
+
+            // Register middleware, built from the DI-resolved options instance.
+            services.TryAddSingleton<PollyMiddleware>(provider =>
+                CreateMiddlewareFromSettings(provider));
+        }
+
+        private static void ValidateOptions(PollyMiddlewareOptions settings)
+        {
+            var errors = settings.Validate();
+            if (errors.Count > 0)
+            {
+                throw new InvalidOperationException(
+                    "Invalid Polly middleware options: " + string.Join(" ", errors.ToArray()));
+            }
+        }
+
+        private static PollyMiddleware CreateMiddlewareFromSettings(IServiceProvider provider)
         {
             var logger = provider.GetRequiredService<IWorkflowForgeLogger>();
+            var settings = provider.GetRequiredService<PollyMiddlewareOptions>();
             return PollyMiddleware.FromOptions(settings, logger);
         }
     }
@@ -140,22 +166,22 @@ namespace WorkflowForge.Extensions.Resilience.Polly
                 return new NoOpResilienceStrategy();
             }
 
-            if (_settings.EnableComprehensivePolicies)
+            // Compose through the shared options-driven builder so the strategy honors the same
+            // per-strategy IsEnabled flags as every other entry point.
+            var builder = new ResiliencePipelineBuilder();
+            PollyPipelineBuilder.AddEnabledStrategies(builder, _settings, _logger);
+            var pipeline = builder.Build();
+
+            if (!_settings.Retry.IsEnabled && !_settings.CircuitBreaker.IsEnabled && !_settings.Timeout.IsEnabled)
             {
-                return PollyResilienceStrategy.CreateComprehensivePolicy(
-                    _settings.Retry.MaxRetryAttempts,
-                    _settings.Retry.BaseDelay,
-                    _settings.CircuitBreaker.FailureThreshold,
-                    _settings.CircuitBreaker.BreakDuration,
-                    _settings.Timeout.DefaultTimeout,
-                    _logger);
+                return new NoOpResilienceStrategy();
             }
 
-            return PollyResilienceStrategy.CreateRetryPolicy(
-                _settings.Retry.MaxRetryAttempts,
-                _settings.Retry.BaseDelay,
-                _settings.Retry.BaseDelay, // MaxDelay doesn't exist, using BaseDelay
-                _logger);
+            var name = _settings.EnableComprehensivePolicies
+                ? "PollyComprehensive"
+                : "Polly(" + PollyPipelineBuilder.DescribeEnabledStrategies(_settings) + ")";
+
+            return new PollyResilienceStrategy(pipeline, name, _logger);
         }
 
         public IWorkflowResilienceStrategy CreateRetryStrategy(int maxAttempts, TimeSpan baseDelay, TimeSpan maxDelay)

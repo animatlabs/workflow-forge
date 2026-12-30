@@ -44,6 +44,7 @@ public class Scenario12_EventDriven_Elsa : IWorkflowScenario
         });
 
         var result = await _workflowRunner.RunAsync(workflow);
+        workflow.EventGate.Dispose();
 
         return new ScenarioResult
         {

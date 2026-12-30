@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Extensions.Logging;
 using WorkflowForge.Abstractions;
 
@@ -9,15 +10,17 @@ namespace WorkflowForge.Extensions.Logging.Serilog.Tests
     {
         private readonly IWorkflowForgeLogger _logger;
         private readonly List<string> _logged;
+        private readonly List<object> _scopes;
         private readonly ILoggerFactory _factory;
 
         public MelWorkflowForgeLoggerShould()
         {
             _logged = new List<string>();
+            _scopes = new List<object>();
             _factory = LoggerFactory.Create(builder =>
             {
                 builder.SetMinimumLevel(Microsoft.Extensions.Logging.LogLevel.Trace);
-                builder.AddProvider(new CapturingLoggerProvider(_logged));
+                builder.AddProvider(new CapturingLoggerProvider(_logged, _scopes));
             });
             _logger = SerilogLoggerFactory.CreateLogger(_factory);
         }
@@ -268,41 +271,60 @@ namespace WorkflowForge.Extensions.Logging.Serilog.Tests
         }
 
         [Fact]
-        public void ReturnNoOpDisposable_GivenBeginScopeWithNullProperties()
+        public void ForwardTheState_GivenBeginScopeWithNullProperties()
         {
             var scope = _logger.BeginScope("state", null);
 
             Assert.NotNull(scope);
             scope.Dispose();
+            Assert.Contains("state", _scopes);
         }
 
         [Fact]
-        public void ReturnNoOpDisposable_GivenBeginScopeWithEmptyProperties()
+        public void ForwardTheState_GivenBeginScopeWithEmptyProperties()
         {
             var scope = _logger.BeginScope("state", new Dictionary<string, string>());
 
             Assert.NotNull(scope);
             scope.Dispose();
+            Assert.Contains("state", _scopes);
         }
 
         [Fact]
-        public void ReturnDisposable_GivenBeginScopeWithProperties()
+        public void ForwardThePropertiesAsScopeState_GivenBeginScopeWithProperties()
         {
             var props = new Dictionary<string, string> { ["k"] = "v" };
             var scope = _logger.BeginScope("state", props);
 
             Assert.NotNull(scope);
             scope.Dispose();
+
+            Assert.Same(props, Assert.Single(_scopes.OfType<Dictionary<string, string>>()));
+        }
+
+        [Fact]
+        public void ReturnNoOpDisposable_GivenBeginScopeWithNullStateAndProperties()
+        {
+            var scope = _logger.BeginScope<string?>(null, null);
+
+            Assert.NotNull(scope);
+            scope.Dispose();
+            Assert.Empty(_scopes);
         }
 
         private sealed class CapturingLoggerProvider : ILoggerProvider
         {
             private readonly List<string> _logged;
+            private readonly List<object> _scopes;
 
-            public CapturingLoggerProvider(List<string> logged) => _logged = logged;
+            public CapturingLoggerProvider(List<string> logged, List<object> scopes)
+            {
+                _logged = logged;
+                _scopes = scopes;
+            }
 
             public Microsoft.Extensions.Logging.ILogger CreateLogger(string categoryName)
-                => new CapturingLogger(_logged);
+                => new CapturingLogger(_logged, _scopes);
 
             public void Dispose() { }
         }
@@ -310,11 +332,19 @@ namespace WorkflowForge.Extensions.Logging.Serilog.Tests
         private sealed class CapturingLogger : Microsoft.Extensions.Logging.ILogger
         {
             private readonly List<string> _logged;
+            private readonly List<object> _scopes;
 
-            public CapturingLogger(List<string> logged) => _logged = logged;
+            public CapturingLogger(List<string> logged, List<object> scopes)
+            {
+                _logged = logged;
+                _scopes = scopes;
+            }
 
             public IDisposable? BeginScope<TState>(TState state) where TState : notnull
-                => new ScopeDisposable();
+            {
+                _scopes.Add(state!);
+                return new ScopeDisposable();
+            }
 
             public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
 

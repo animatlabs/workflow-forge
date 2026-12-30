@@ -93,6 +93,7 @@ public class ComprehensiveIntegrationSample : ISample
         {
             Console.WriteLine($"\n[ERROR] Comprehensive integration failed: {ex.Message}");
             logger.LogError(ex, "Comprehensive integration sample failed");
+            throw;
         }
     }
 }

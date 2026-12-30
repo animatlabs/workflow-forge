@@ -40,8 +40,9 @@ jobs:
       - name: Build documentation (DocFX + Jekyll)
         run: python scripts/build_docs.py --baseurl "${{ steps.pages.outputs.base_path }}"
 
-      - name: Verify .NET API in site output
+      - name: Verify site output
         run: |
+          test -f docs/_site/index.html
           test -f docs/_site/api/WorkflowForge.html
           test -f docs/_site/api/index.html
 

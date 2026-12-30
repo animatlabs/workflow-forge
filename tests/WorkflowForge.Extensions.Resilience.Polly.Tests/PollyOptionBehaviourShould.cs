@@ -82,7 +82,69 @@ public class PollyOptionBehaviourShould
 
         var middleware = PollyMiddleware.FromOptions(options, TestNullLogger.Instance);
 
-        Assert.Equal("Polly(timeout,retry,circuitBreaker)", middleware.Name);
+        Assert.Equal("Polly(retry,circuitBreaker,timeout)", middleware.Name);
+    }
+
+    [Fact]
+    public async Task GiveEachAttemptItsOwnTimeout_GivenRetryAndTimeoutEnabled()
+    {
+        var options = new PollyMiddlewareOptions
+        {
+            Retry = { IsEnabled = true, MaxRetryAttempts = 1, BaseDelay = TimeSpan.FromMilliseconds(500), UseJitter = false },
+            CircuitBreaker = { IsEnabled = false },
+            Timeout = { IsEnabled = true, DefaultTimeout = TimeSpan.FromMilliseconds(400) }
+        };
+        var middleware = PollyMiddleware.FromOptions(options, TestNullLogger.Instance);
+
+        using var foundry = WorkflowForge.CreateFoundry("PollyTimeoutOrder");
+        var workflow = WorkflowForge.CreateWorkflow("PollyTimeoutOrder")
+            .AddOperation("fails-fast", (_, _) => throw new InvalidOperationException("fail"))
+            .Build();
+        foundry.AddMiddleware(middleware);
+        using var smith = WorkflowForge.CreateSmith();
+
+        // The timeout applies per attempt (innermost): the fast-failing attempts
+        // never time out, the 500ms retry delay is not counted against any
+        // timeout budget, and the original exception surfaces after the retry.
+        // (WorkflowForge wraps operation failures in WorkflowOperationException;
+        // with the timeout outermost this would be a TimeoutRejectedException.)
+        var started = DateTime.UtcNow;
+        var ex = await Assert.ThrowsAnyAsync<Exception>(() => smith.ForgeAsync(workflow, foundry));
+        var elapsed = DateTime.UtcNow - started;
+
+        Assert.Equal("WorkflowOperationException", ex.GetType().Name);
+        Assert.True(elapsed >= TimeSpan.FromMilliseconds(450), $"Expected the retry delay to elapse, took {elapsed.TotalMilliseconds}ms");
+    }
+
+    [Fact]
+    public async Task NotRetry_GivenTheCircuitBreakerOpens()
+    {
+        var options = new PollyMiddlewareOptions
+        {
+            Retry = { IsEnabled = true, MaxRetryAttempts = 3, BaseDelay = TimeSpan.FromMilliseconds(500), UseJitter = false },
+            CircuitBreaker = { IsEnabled = true, FailureThreshold = 2, MinimumThroughput = 2, BreakDuration = TimeSpan.FromSeconds(5) },
+            Timeout = { IsEnabled = false }
+        };
+        var middleware = PollyMiddleware.FromOptions(options, TestNullLogger.Instance);
+
+        using var foundry = WorkflowForge.CreateFoundry("PollyBrokenRetry");
+        var workflow = WorkflowForge.CreateWorkflow("PollyBrokenRetry")
+            .AddOperation("always-fails", (_, _) => throw new InvalidOperationException("fail"))
+            .Build();
+        foundry.AddMiddleware(middleware);
+        using var smith = WorkflowForge.CreateSmith();
+
+        // First execution: two attempts run, the second one opens the circuit.
+        await Assert.ThrowsAnyAsync<Exception>(() => smith.ForgeAsync(workflow, foundry));
+
+        // Second execution: the open circuit must fast-fail without burning the
+        // retry budget (three 500ms retry delays would take well over a second).
+        var started = DateTime.UtcNow;
+        var ex = await Assert.ThrowsAnyAsync<Exception>(() => smith.ForgeAsync(workflow, foundry));
+        var elapsed = DateTime.UtcNow - started;
+
+        Assert.Equal("BrokenCircuitException", ex.GetType().Name);
+        Assert.True(elapsed < TimeSpan.FromSeconds(1), $"Expected a fast-fail, took {elapsed.TotalMilliseconds}ms");
     }
 
     [Fact]

@@ -43,15 +43,16 @@ public class ForEachLoopSample : ISample
             new { Id = 1004, Amount = 45.00m, Customer = "David Wilson" }
         };
 
-        foundry.Properties["orders"] = orders;
         Console.WriteLine($"Processing {orders.Length} orders...");
 
         foundry
             .WithOperation(new LoggingOperation("[START] Starting order processing batch"))
-            .WithOperation(ForEachWorkflowOperation.CreateSplitInput(new IWorkflowOperation[]
-            {
-                new ProcessSingleOrderOperation()
-            }, name: "ProcessAllOrders"))
+            // The ForEach receives its items from the previous operation's output, so this
+            // operation loads the collection into the data flow.
+            .WithOperation(DelegateWorkflowOperation.FromSync("LoadOrders", _ => orders))
+            // SplitInput hands item i to child operation i, so one child per item processes every order.
+            .WithOperation(ForEachWorkflowOperation.CreateSplitInput(
+                orders.Select(_ => (IWorkflowOperation)new ProcessSingleOrderOperation()).ToArray(), name: "ProcessAllOrders"))
             .WithOperation(new LoggingOperation("[SUCCESS] All orders processed successfully"));
 
         await foundry.ForgeAsync();
@@ -72,15 +73,16 @@ public class ForEachLoopSample : ISample
             new { Type = "Email", Recipient = "user2@example.com", Message = "Monthly newsletter" }
         };
 
-        foundry.Properties["notifications"] = notifications;
         Console.WriteLine($"Sending {notifications.Length} notifications in parallel...");
 
         foundry
             .WithOperation(new LoggingOperation("[START] Starting notification batch"))
-            .WithOperation(ForEachWorkflowOperation.CreateSplitInput(new IWorkflowOperation[]
-            {
-                new SendNotificationOperation()
-            }, maxConcurrency: 2, name: "SendAllNotifications")) // Limit to 2 concurrent notifications
+            .WithOperation(DelegateWorkflowOperation.FromSync("LoadNotifications", _ => notifications))
+            // SplitInput hands item i to child operation i, so one child per item sends every
+            // notification; maxConcurrency limits how many run at once.
+            .WithOperation(ForEachWorkflowOperation.CreateSplitInput(
+                notifications.Select(_ => (IWorkflowOperation)new SendNotificationOperation()).ToArray(),
+                maxConcurrency: 2, name: "SendAllNotifications")) // Limit to 2 concurrent notifications
             .WithOperation(new LoggingOperation("[SUCCESS] All notifications sent"));
 
         await foundry.ForgeAsync();
@@ -101,27 +103,19 @@ public class ForEachLoopSample : ISample
             new { Id = "ITEM004", Value = "TestData", Category = "C" }
         };
 
-        foundry.Properties["data_items"] = dataItems;
         foundry.Properties["validation_results"] = new List<object>();
 
         Console.WriteLine($"Validating {dataItems.Length} data items...");
 
         foundry
             .WithOperation(new LoggingOperation("[START] Starting data validation"))
-            .WithOperation(ForEachWorkflowOperation.CreateSplitInput(new IWorkflowOperation[]
-            {
-                new ValidateDataItemOperation(),
-                new ConditionalWorkflowOperation(
-                    // Check if validation passed
-                    (inputData, foundry, cancellationToken) => Task.FromResult(
-                        foundry.Properties.ContainsKey("last_validation_result") &&
-                        (bool)foundry.Properties["last_validation_result"]!),
-                    // If valid: process the item
-                    new ProcessValidDataOperation(),
-                    // If invalid: log the error
-                    new LoggingOperation("[ERROR] Skipping invalid data item")
-                )
-            }, name: "ValidateAllItems"))
+            .WithOperation(DelegateWorkflowOperation.FromSync("LoadDataItems", _ => dataItems))
+            // One composite child per item validates then conditionally processes that item.
+            // Validation state flows through a shared foundry property, so items are processed
+            // one at a time.
+            .WithOperation(ForEachWorkflowOperation.CreateSplitInput(
+                dataItems.Select(_ => (IWorkflowOperation)new ValidateAndProcessItemOperation()).ToArray(),
+                maxConcurrency: 1, name: "ValidateAllItems"))
             .WithOperation(new SummarizeValidationResultsOperation());
 
         await foundry.ForgeAsync();
@@ -191,8 +185,10 @@ public class ValidateDataItemOperation : WorkflowOperationBase
         // Simulate validation logic
         await Task.Delay(50, cancellationToken);
 
-        // Simple validation: check if the item contains "Valid" or has non-empty value
-        bool isValid = itemData.Contains("Valid") || (!string.IsNullOrEmpty(itemData) && !itemData.Contains("\"Value\":\"\","));
+        // Simple validation: check if the item contains "Valid" or has non-empty value.
+        // The item reaches this operation as its anonymous-type ToString, which renders an
+        // empty Value as "Value = ,".
+        bool isValid = itemData.Contains("Valid") || (!string.IsNullOrEmpty(itemData) && !itemData.Contains("Value = ,"));
 
         foundry.Properties["last_validation_result"] = isValid;
 
@@ -212,6 +208,49 @@ public class ValidateDataItemOperation : WorkflowOperationBase
     {
         foundry.Properties.TryRemove("last_validation_result", out _);
         return Task.CompletedTask;
+    }
+}
+
+/// <summary>
+/// Validates a single data item and then either processes or skips it, so each ForEach
+/// child owns one item end-to-end.
+/// </summary>
+public sealed class ValidateAndProcessItemOperation : WorkflowOperationBase
+{
+    private readonly ValidateDataItemOperation _validate = new();
+    private readonly ConditionalWorkflowOperation _conditional = new(
+        // Check if validation passed
+        (inputData, foundry, cancellationToken) => Task.FromResult(
+            foundry.Properties.ContainsKey("last_validation_result") &&
+            (bool)foundry.Properties["last_validation_result"]!),
+        // If valid: process the item
+        new ProcessValidDataOperation(),
+        // If invalid: log the error
+        new LoggingOperation("[ERROR] Skipping invalid data item"));
+
+    public override string Name => "ValidateAndProcessItem";
+
+    protected override async Task<object?> ForgeAsyncCore(object? inputData, IWorkflowFoundry foundry, CancellationToken cancellationToken)
+    {
+        await _validate.ForgeAsync(inputData, foundry, cancellationToken);
+        return await _conditional.ForgeAsync(inputData, foundry, cancellationToken);
+    }
+
+    public override async Task RestoreAsync(object? outputData, IWorkflowFoundry foundry, CancellationToken cancellationToken)
+    {
+        await _conditional.RestoreAsync(outputData, foundry, cancellationToken);
+        await _validate.RestoreAsync(outputData, foundry, cancellationToken);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _validate.Dispose();
+            _conditional.Dispose();
+        }
+
+        base.Dispose(disposing);
     }
 }
 

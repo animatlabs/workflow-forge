@@ -10,6 +10,8 @@
     <IsPackable>false</IsPackable>
     <!-- Elsa/WorkflowCore pull mixed dependency versions; this executable is not shipped as a package. -->
     <NuGetAudit>false</NuGetAudit>
+    <!-- Elsa pulls System.Diagnostics.DiagnosticSource 11.x; net8 comparative runs remain supported. -->
+    <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
 
     <!-- Package Information -->
     <AssemblyName>WorkflowForge.Benchmarks.Comparative</AssemblyName>
@@ -24,7 +26,9 @@
     <PackageReference Include="Snappier" />
     <!-- Workflow Core - Established workflow engine (latest stable) -->
     <PackageReference Include="WorkflowCore" />
-    
+    <!-- Pin transitive packages with known advisories; benchmark exe is not shipped. -->
+    <PackageReference Include="OpenTelemetry.Api" />
+    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 
   <!-- Elsa only on net8.0+ (it doesn't support net48) -->

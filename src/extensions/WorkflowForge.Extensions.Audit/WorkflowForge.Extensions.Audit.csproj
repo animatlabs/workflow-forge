@@ -8,7 +8,6 @@
     <DocumentationFile>bin\$(Configuration)\$(TargetFramework)\$(AssemblyName).xml</DocumentationFile>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <WarningsAsErrors />
-    <WarningsNotAsErrors>CS1591</WarningsNotAsErrors>
     <AssemblyName>WorkflowForge.Extensions.Audit</AssemblyName>
     <RootNamespace>WorkflowForge.Extensions.Audit</RootNamespace>
     
@@ -34,16 +33,6 @@
     
     <!-- Documentation (NuGet readme generated; see src/build/Packaging/NuGetReadme.targets) -->
     <PackageIcon>icon.png</PackageIcon>
-    <PackageReleaseNotes><![CDATA[WorkflowForge.Extensions.Audit 2.2.0
-
-BREAKING
-- InMemoryAuditProvider(int maxEntries) throws ArgumentOutOfRangeException for values below one instead of silently substituting 10,000.
-
-Fixed
-- AuditDetailLevel values are now distinct: Minimal omits metadata, duration and initiator; Verbose adds foundry properties; Complete adds input and output payloads. LogDataPayloads now captures payloads at any level above Minimal.
-- InMemoryAuditProvider evicts through a queue instead of List.RemoveAt(0), which was an O(n) memmove on every write once at cap.
-
-Full changelog: https://github.com/animatlabs/workflow-forge/blob/main/CHANGELOG.md#220---2026-09-15]]></PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>

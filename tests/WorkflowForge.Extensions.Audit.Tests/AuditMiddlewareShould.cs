@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using WorkflowForge.Abstractions;
+using WorkflowForge.Operations;
 using WorkflowForge.Extensions.Audit.Options;
 using WF = WorkflowForge;
 
@@ -143,6 +145,8 @@ namespace WorkflowForge.Extensions.Audit.Tests
         [Fact]
         public async Task ContinueExecution_GivenAuditProviderThrowsDuringWrite()
         {
+            var capturingLogger = new CapturingErrorLogger();
+            using var foundry = WF.WorkflowForge.CreateFoundry("AuditTest-ThrowingProvider", capturingLogger);
             var options = new AuditMiddlewareOptions { DetailLevel = AuditDetailLevel.Standard };
             var throwingProvider = new ThrowingAuditProvider();
             var middleware = new AuditMiddleware(throwingProvider, options, _timeProvider, "test-user");
@@ -154,10 +158,51 @@ namespace WorkflowForge.Extensions.Audit.Tests
                 return Task.FromResult<object?>("ok");
             }
 
-            var result = await middleware.ExecuteAsync(_operation, _foundry, null, Next, CancellationToken.None);
+            var result = await middleware.ExecuteAsync(_operation, foundry, null, Next, CancellationToken.None);
 
             Assert.True(nextCalled);
             Assert.Equal("ok", result);
+            Assert.NotEmpty(capturingLogger.Errors);
+            Assert.IsType<InvalidOperationException>(capturingLogger.Errors[0]);
+        }
+
+        [Fact]
+        public async Task WriteStartedAndFailedEntries_GivenOperationThrowsOperationCanceledException()
+        {
+            using var cts = new CancellationTokenSource();
+            cts.Cancel();
+            var options = new AuditMiddlewareOptions { DetailLevel = AuditDetailLevel.Standard };
+            var provider = new CancellationTokenHonoringAuditProvider();
+            var middleware = new AuditMiddleware(provider, options, _timeProvider, "test-user");
+
+            Task<object?> Next(CancellationToken _) => throw new OperationCanceledException(cts.Token);
+
+            await Assert.ThrowsAsync<OperationCanceledException>(() =>
+                middleware.ExecuteAsync(_operation, _foundry, null, Next, cts.Token));
+
+            Assert.Equal(2, provider.Entries.Count);
+            Assert.Contains(provider.Entries, e => e.EventType == AuditEventType.OperationStarted);
+            var failedEntry = provider.Entries.Find(e => e.EventType == AuditEventType.OperationFailed);
+            Assert.NotNull(failedEntry);
+            Assert.Equal("Failed", failedEntry!.Status);
+        }
+
+        [Fact]
+        public async Task WriteCompletedEntry_GivenTokenCancelsAfterSuccessfulOperation()
+        {
+            using var cts = new CancellationTokenSource();
+            cts.Cancel();
+            var options = new AuditMiddlewareOptions { DetailLevel = AuditDetailLevel.Standard };
+            var provider = new CancellationTokenHonoringAuditProvider();
+            var middleware = new AuditMiddleware(provider, options, _timeProvider, "test-user");
+
+            Task<object?> Next(CancellationToken _) => Task.FromResult<object?>("ok");
+
+            var result = await middleware.ExecuteAsync(_operation, _foundry, null, Next, cts.Token);
+
+            Assert.Equal("ok", result);
+            Assert.Equal(2, provider.Entries.Count);
+            Assert.Contains(provider.Entries, e => e.EventType == AuditEventType.OperationCompleted);
         }
 
         private class TestOperation : IWorkflowOperation
@@ -179,6 +224,65 @@ namespace WorkflowForge.Extensions.Audit.Tests
             { }
         }
 
+
+        [Fact]
+        public async Task ContinueExecution_GivenPayloadToStringThrows()
+        {
+            var options = new AuditMiddlewareOptions { DetailLevel = AuditDetailLevel.Complete };
+            var capturingLogger = new CapturingErrorLogger();
+            using var foundry = WF.WorkflowForge.CreateFoundry("AuditTest-ThrowingPayload", capturingLogger);
+            var middleware = new AuditMiddleware(_auditProvider, options, _timeProvider, "test-user");
+            var payload = new ThrowingToString();
+
+            Task<object?> Next(CancellationToken _) => Task.FromResult<object?>(payload);
+
+            var result = await middleware.ExecuteAsync(_operation, foundry, payload, Next, CancellationToken.None);
+
+            Assert.Same(payload, result);
+            Assert.Equal(2, _auditProvider.Entries.Count);
+            Assert.Empty(capturingLogger.Errors);
+            Assert.Contains(
+                "<ToString failed: InvalidOperationException>",
+                _auditProvider.Entries[0].Metadata["InputData"] as string);
+        }
+
+        [Fact]
+        public async Task FlushAfterEveryWrite_GivenFlushTrackingProvider()
+        {
+            var provider = new FlushTrackingAuditProvider();
+            var options = new AuditMiddlewareOptions { DetailLevel = AuditDetailLevel.Standard };
+            var middleware = new AuditMiddleware(provider, options, _timeProvider, "test-user");
+
+            Task<object?> Next(CancellationToken _) => Task.FromResult<object?>("result");
+            await middleware.ExecuteAsync(_operation, _foundry, null, Next, CancellationToken.None);
+
+            Assert.Equal(2, provider.WriteCount);
+            Assert.Equal(2, provider.FlushCount);
+        }
+
+        private sealed class ThrowingToString
+        {
+            public override string ToString() => throw new InvalidOperationException("formatter failed");
+        }
+
+        private sealed class FlushTrackingAuditProvider : IAuditProvider
+        {
+            public int WriteCount { get; private set; }
+            public int FlushCount { get; private set; }
+
+            public Task WriteAuditEntryAsync(AuditEntry entry, CancellationToken cancellationToken = default)
+            {
+                WriteCount++;
+                return Task.CompletedTask;
+            }
+
+            public Task FlushAsync(CancellationToken cancellationToken = default)
+            {
+                FlushCount++;
+                return Task.CompletedTask;
+            }
+        }
+
         private sealed class ThrowingAuditProvider : IAuditProvider
         {
             public Task WriteAuditEntryAsync(AuditEntry entry, CancellationToken cancellationToken = default)
@@ -189,6 +293,90 @@ namespace WorkflowForge.Extensions.Audit.Tests
             public Task FlushAsync(CancellationToken cancellationToken = default)
             {
                 return Task.CompletedTask;
+            }
+        }
+
+        /// <summary>Provider that honors the token the way a DB/HTTP-backed provider would.</summary>
+        private sealed class CancellationTokenHonoringAuditProvider : IAuditProvider
+        {
+            public List<AuditEntry> Entries { get; } = new();
+
+            public Task WriteAuditEntryAsync(AuditEntry entry, CancellationToken cancellationToken = default)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                Entries.Add(entry);
+                return Task.CompletedTask;
+            }
+
+            public Task FlushAsync(CancellationToken cancellationToken = default)
+            {
+                return Task.CompletedTask;
+            }
+        }
+
+        private sealed class CapturingErrorLogger : IWorkflowForgeLogger
+        {
+            public List<Exception> Errors { get; } = new();
+
+            public bool IsEnabled(WorkflowForgeLogLevel level) => true;
+
+            public void LogError(Exception exception, string message, params object[] args) => Errors.Add(exception);
+
+            public IDisposable BeginScope<TState>(TState state, IDictionary<string, string>? properties = null) => NoOpScope.Instance;
+
+            public void LogTrace(string message, params object[] args) { }
+
+            public void LogTrace(Exception exception, string message, params object[] args) { }
+
+            public void LogTrace(IDictionary<string, string> properties, string message, params object[] args) { }
+
+            public void LogTrace(IDictionary<string, string> properties, Exception exception, string message, params object[] args) { }
+
+            public void LogDebug(string message, params object[] args) { }
+
+            public void LogDebug(Exception exception, string message, params object[] args) { }
+
+            public void LogDebug(IDictionary<string, string> properties, string message, params object[] args) { }
+
+            public void LogDebug(IDictionary<string, string> properties, Exception exception, string message, params object[] args) { }
+
+            public void LogInformation(string message, params object[] args) { }
+
+            public void LogInformation(Exception exception, string message, params object[] args) { }
+
+            public void LogInformation(IDictionary<string, string> properties, string message, params object[] args) { }
+
+            public void LogInformation(IDictionary<string, string> properties, Exception exception, string message, params object[] args) { }
+
+            public void LogWarning(string message, params object[] args) { }
+
+            public void LogWarning(Exception exception, string message, params object[] args) { }
+
+            public void LogWarning(IDictionary<string, string> properties, string message, params object[] args) { }
+
+            public void LogWarning(IDictionary<string, string> properties, Exception exception, string message, params object[] args) { }
+
+            public void LogError(string message, params object[] args) { }
+
+            public void LogError(IDictionary<string, string> properties, string message, params object[] args) { }
+
+            public void LogError(IDictionary<string, string> properties, Exception exception, string message, params object[] args) { }
+
+            public void LogCritical(string message, params object[] args) { }
+
+            public void LogCritical(Exception exception, string message, params object[] args) { }
+
+            public void LogCritical(IDictionary<string, string> properties, string message, params object[] args) { }
+
+            public void LogCritical(IDictionary<string, string> properties, Exception exception, string message, params object[] args) { }
+
+            private sealed class NoOpScope : IDisposable
+            {
+                public static readonly NoOpScope Instance = new();
+
+                public void Dispose()
+                {
+                }
             }
         }
     }

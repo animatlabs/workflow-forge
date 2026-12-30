@@ -13,7 +13,7 @@ dotnet run --project src/samples/WorkflowForge.Samples.BasicConsole -f net8.0
 
 Pick a sample by number at the prompt. Each sample is self-contained in `src/samples/WorkflowForge.Samples.BasicConsole/Samples/`.
 
-For the full **37-sample catalog**, learning path, and pattern reference, see the canonical [Samples Guide](../getting-started/samples-guide.md).
+For the full **42-sample catalog**, learning path, and pattern reference, see the canonical [Samples Guide](../getting-started/samples-guide.md).
 
 ## Conventions
 

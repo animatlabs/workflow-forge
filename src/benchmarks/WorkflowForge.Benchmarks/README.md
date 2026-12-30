@@ -1,6 +1,6 @@
 # WorkflowForge internal benchmarks
 
-**Last updated:** March 2026  
+**Last updated:** December 2026  
 **Published write-up:** [Internal benchmarks](../../../docs/performance/internal-benchmarks.md)
 
 BenchmarkDotNet lives here to measure WorkflowForge across scenarios and configuration profiles and to watch how those numbers move over time.
@@ -14,7 +14,7 @@ Per-type execution time and allocations:
 - **DelegateOperationExecution**, **ActionOperationExecution**, **CustomOperationExecution**, **LoggingOperationExecution**
 - **DelegateOperationCreation**, **ActionOperationCreation**, **CustomOperationCreation**
 
-**Results:** about **8.75–82 μs** per run (CPU-bound), **56–8,536 B** allocated.
+**Results:** about **74ns–9.5μs** median per operation (CPU-bound, .NET 8/10; .NET FX 4.8 up to ~44μs), **32–8,536 B** allocated.
 
 ### Workflow throughput (`WorkflowThroughputBenchmark`)
 
@@ -24,7 +24,7 @@ End-to-end workflows with varying operation counts:
 - **HighPerformanceConfiguration**
 - **ForEachLoopWorkflow**
 
-**Results:** about **38–272 μs** for CPU-bound workflows (1–50 operations).
+**Results:** about **4–321μs** median for CPU-bound workflows (1–50 operations, all runtimes).
 
 ### Concurrency (`ConcurrencyBenchmark`)
 
@@ -42,6 +42,23 @@ Allocation and GC shapes:
 
 **Results:** **~4,126 B** on the minimal path; large-object paths up to about **~1 MB**.
 
+### Persistence (`PersistenceBenchmark`)
+
+Persistence extension cost on the in-memory provider:
+
+- **SaveSnapshot** / **LoadSnapshot** / **ConditionalSave** (compare-and-swap)
+- **WorkflowRunWithoutCheckpointing** vs **WorkflowRunWithCheckpointing** (checkpoint after every operation)
+
+### Instances (`InstancesBenchmark`)
+
+Instances extension cost (persistence-backed instance orchestration):
+
+- **StartAndWaitInstance** (start + pause on a wait step)
+- **SignalWaitingInstance** (external signal + resume; wait started in untimed iteration setup)
+- **PublishSignalFanOut** (one published signal resumed by 8 waiting instances)
+
+No published medians yet; these classes were added after the September 2026 run and first appear in the next published run.
+
 ## Running
 
 All benchmarks:
@@ -54,7 +71,7 @@ dotnet run -c Release -f net10.0
 Filter:
 
 ```bash
-dotnet run -c Release --filter *OperationPerformanceBenchmark*
+dotnet run -c Release -- --filter "*OperationPerformanceBenchmark*"
 ```
 
 Memory diagnoser:

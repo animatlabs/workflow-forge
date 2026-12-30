@@ -29,6 +29,11 @@ public class RecoveryOnlySample : ISample
         var foundryKey = DeterministicGuid(options.InstanceId!);
         var workflowKey = DeterministicGuid(options.WorkflowKey!);
 
+        // Pre-clean any checkpoint left by a previous run so the demo always starts from scratch.
+        var checkpointFile = Path.Combine(checkpointsDir, $"{foundryKey:N}_{workflowKey:N}.json");
+        if (File.Exists(checkpointFile))
+            File.Delete(checkpointFile);
+
         // First run: will fail at Flaky; persistence keeps snapshot
         using (var f1 = WorkflowForge.CreateFoundry("RecoveryOnlyDemo"))
         {

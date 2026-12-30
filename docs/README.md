@@ -61,7 +61,10 @@ After API/doc pipeline changes, smoke-check locally: left sidebar lists namespac
 
 ## Public copy (guides)
 
-The site documents **current** WorkflowForge only (not versioned doc sets). Do not put release semver labels in nav or hub tables (for example `(2.2+)`). Upgrade history belongs in [CHANGELOG](../CHANGELOG.md) on GitHub.
+The site documents **current** WorkflowForge in its guides. Do not put release semver labels in
+nav or hub tables (for example `(2.2+)`) — the navbar version badge links to
+[GitHub Releases](https://github.com/animatlabs/workflow-forge/releases), and upgrade history
+belongs in [CHANGELOG](../CHANGELOG.md) on GitHub.
 
 ## GitHub Pages
 

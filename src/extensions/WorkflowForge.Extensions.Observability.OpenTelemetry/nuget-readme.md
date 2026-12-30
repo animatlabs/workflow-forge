@@ -2,13 +2,13 @@
 
 OpenTelemetry integration for WorkflowForge providing distributed tracing, metrics collection, and observability instrumentation for comprehensive workflow monitoring and debugging.
 
-## What's new in 2.2.0
+## What's new in 2.3.0
 
-- WorkflowForge **2.2.0** — see [CHANGELOG](https://github.com/animatlabs/workflow-forge/blob/main/CHANGELOG.md#220---2026-09-15) on GitHub.
+- WorkflowForge **2.3.0** — see [CHANGELOG](https://github.com/animatlabs/workflow-forge/blob/main/CHANGELOG.md) on GitHub.
 - All packages ship a single **netstandard2.0** `lib` asset.
-- **BREAKING:** no longer depends on the OpenTelemetry SDK. The package declares `System.Diagnostics.DiagnosticSource 8.0.1` alone, is no longer ILRepacked, and drops the 10.0.10 floors and advisory GHSA-g94r-2vxg-569j. Your application owns the SDK and subscribes with `.AddSource(serviceName)` / `.AddMeter(serviceName)`.
-- **Added:** `EnableOpenTelemetry` registers middleware that emits one span and one set of metrics per operation. `CreateOpenTelemetryWorkflowMiddleware()` parents those spans under a workflow span.
-- **Fixed:** `DisableOpenTelemetry` now unregisters its middleware instead of leaving an inert copy in the pipeline, so re-enabling on the same foundry no longer runs two instances.
+- **Added:** `EnableOpenTelemetryFromSettings` wires the shared `ObservabilitySettings.EnableTracing` switch.
+- **Fixed:** a workflow **pause** no longer marks spans as errors; paused spans carry a `workflowforge.paused` tag.
+- **Fixed:** the memory gauge disposes its `Process` handle.
 
 ## Full documentation
 

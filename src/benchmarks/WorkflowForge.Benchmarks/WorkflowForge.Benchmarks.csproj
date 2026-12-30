@@ -16,6 +16,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\core\WorkflowForge\WorkflowForge.csproj" />
+    <ProjectReference Include="..\..\extensions\WorkflowForge.Extensions.Persistence\WorkflowForge.Extensions.Persistence.csproj" />
+    <ProjectReference Include="..\..\extensions\WorkflowForge.Extensions.Instances\WorkflowForge.Extensions.Instances.csproj" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">

@@ -403,6 +403,7 @@ docs/.sass-cache/
 docs/.jekyll-cache/
 docs/.jekyll-metadata
 docs/Gemfile.lock
+docs/vendor/
 
 # DocFX generated API reference (regenerate with scripts/build_docs.py)
 docfx/api/

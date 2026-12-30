@@ -8,7 +8,6 @@ using WorkflowForge.Exceptions;
 using WorkflowForge.Loggers;
 using WorkflowForge.Operations;
 using WorkflowForge.Options;
-using Xunit.Abstractions;
 
 namespace WorkflowForge.Tests;
 
@@ -18,13 +17,6 @@ namespace WorkflowForge.Tests;
 /// </summary>
 public class WorkflowFoundryShould
 {
-    private readonly ITestOutputHelper _output;
-
-    public WorkflowFoundryShould(ITestOutputHelper output)
-    {
-        _output = output;
-    }
-
     #region Constructor and Basic Properties Tests
 
     [Fact]
@@ -252,7 +244,7 @@ public class WorkflowFoundryShould
     }
 
     [Fact]
-    public void ReturnValue_GivenWrongType()
+    public void ReturnValue_GivenExistingIntProperty()
     {
         // Arrange
         var foundry = CreateTestFoundry();
@@ -908,7 +900,7 @@ public class WorkflowFoundryShould
     }
 
     [Fact]
-    public void Dispose_DisposesConfiguration()
+    public void RejectOperations_GivenFoundryDisposed()
     {
         // Arrange
         var foundry = CreateTestFoundry();
@@ -916,9 +908,8 @@ public class WorkflowFoundryShould
         // Act
         foundry.Dispose();
 
-        // Assert
-        // Note: Actual disposal behavior would need to be verified based on configuration implementation
-        Assert.NotNull(foundry); // Basic check that disposal completed
+        // Assert - post-dispose behavior observable via ObjectDisposedException on subsequent operations
+        Assert.Throws<ObjectDisposedException>(() => foundry.AddOperation(new DelegateWorkflowOperation("PostDispose", (_, _, _) => Task.FromResult<object?>(null))));
     }
 
     #endregion Disposal Tests

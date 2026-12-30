@@ -1,3 +1,4 @@
+using WorkflowForge.Abstractions;
 using WorkflowForge.Benchmarks.Comparative.Scenarios;
 using WorkflowForge.Extensions;
 using WorkflowForge.Operations;
@@ -11,6 +12,7 @@ namespace WorkflowForge.Benchmarks.Comparative.Implementations.WorkflowForge;
 public class Scenario3_ConditionalBranching_WorkflowForge : IWorkflowScenario
 {
     private readonly ScenarioParameters _parameters;
+    private IWorkflowFoundry _foundry = null!;
 
     public string Name => "Conditional Branching";
     public string Description => $"Execute {_parameters.OperationCount} conditional operations (50/50 true/false)";
@@ -22,17 +24,9 @@ public class Scenario3_ConditionalBranching_WorkflowForge : IWorkflowScenario
 
     public Task SetupAsync()
     {
-        return Task.CompletedTask;
-    }
+        // Definition registration belongs in setup; the timed region covers execution only.
+        _foundry = global::WorkflowForge.WorkflowForge.CreateFoundry("ConditionalBranching");
 
-    public async Task<ScenarioResult> ExecuteAsync()
-    {
-        using var foundry = global::WorkflowForge.WorkflowForge.CreateFoundry("ConditionalBranching");
-
-        foundry.Properties["true_count"] = 0;
-        foundry.Properties["false_count"] = 0;
-
-        // Add conditional operations with alternating true/false
         for (int i = 0; i < _parameters.OperationCount; i++)
         {
             var operationIndex = i;
@@ -64,15 +58,24 @@ public class Scenario3_ConditionalBranching_WorkflowForge : IWorkflowScenario
                 elseOperation
             );
 
-            foundry.WithOperation(conditionalOp);
+            _foundry.WithOperation(conditionalOp);
         }
 
-        await foundry.ForgeAsync();
+        return Task.CompletedTask;
+    }
 
-        var trueCount = foundry.Properties.TryGetValue("true_count", out var trueFinalValue) && trueFinalValue is int finalTrueCount
+    public async Task<ScenarioResult> ExecuteAsync()
+    {
+        // Per-run counters, matching the fresh data object the competitors create per run.
+        _foundry.Properties["true_count"] = 0;
+        _foundry.Properties["false_count"] = 0;
+
+        await _foundry.ForgeAsync();
+
+        var trueCount = _foundry.Properties.TryGetValue("true_count", out var trueFinalValue) && trueFinalValue is int finalTrueCount
             ? finalTrueCount
             : 0;
-        var falseCount = foundry.Properties.TryGetValue("false_count", out var falseFinalValue) && falseFinalValue is int finalFalseCount
+        var falseCount = _foundry.Properties.TryGetValue("false_count", out var falseFinalValue) && falseFinalValue is int finalFalseCount
             ? finalFalseCount
             : 0;
         var success = (trueCount + falseCount) == _parameters.OperationCount;
@@ -88,6 +91,7 @@ public class Scenario3_ConditionalBranching_WorkflowForge : IWorkflowScenario
 
     public Task CleanupAsync()
     {
+        _foundry?.Dispose();
         return Task.CompletedTask;
     }
 }

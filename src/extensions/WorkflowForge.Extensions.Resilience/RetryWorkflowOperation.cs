@@ -242,7 +242,9 @@ namespace WorkflowForge.Extensions.Resilience
     }
 
     /// <summary>
-    /// Exception thrown when all retry attempts have been exhausted.
+    /// Represents retry exhaustion. The built-in retry loop does not throw this type: when all
+    /// attempts are exhausted it rethrows the original operation exception. This type is kept for
+    /// backward compatibility and for consumers that implement their own retry loops.
     /// </summary>
     public class RetryExhaustedException : Exception
     {

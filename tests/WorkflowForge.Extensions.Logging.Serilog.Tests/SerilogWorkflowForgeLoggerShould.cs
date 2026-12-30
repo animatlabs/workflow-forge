@@ -79,6 +79,22 @@ namespace WorkflowForge.Extensions.Logging.Serilog.Tests
             Assert.Contains("emitted-entry", output, StringComparison.Ordinal);
         }
 
+
+        [Fact]
+        public void ForwardState_GivenBeginScopeWithState()
+        {
+            var output = CaptureConsole(logger =>
+            {
+                using (logger.BeginScope("scope-state"))
+                {
+                    logger.LogInformation("scoped-entry");
+                }
+            }, "{Message:lj}|{Properties}{NewLine}");
+
+            Assert.Contains("scope-state", output, StringComparison.Ordinal);
+            Assert.Contains("scoped-entry", output, StringComparison.Ordinal);
+        }
+
         [Fact]
         public void ReturnDisposable_GivenBeginScopeWithNullProperties()
         {

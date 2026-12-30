@@ -1,11 +1,11 @@
 ---
 title: Samples Catalog
-description: 37 progressive samples covering basic workflows, compensation, parallel execution, and real-world patterns in WorkflowForge.
+description: 42 progressive samples covering basic workflows, compensation, parallel execution, Instances signals, and real-world patterns in WorkflowForge.
 ---
 
 # WorkflowForge Samples Catalog
 
-**Total Samples**: 37  
+**Total Samples**: 42  
 **Project**: `src/samples/WorkflowForge.Samples.BasicConsole`
 
 > Samples use **`WorkflowOperationBase`** for custom steps unless noted.
@@ -18,7 +18,7 @@ description: 37 progressive samples covering basic workflows, compensation, para
 - [Category 3: Configuration & Middleware (Samples 9-12)](#category-3-configuration--middleware-samples-9-12)
 - [Category 4: Extensions (Samples 13-18, 21-25)](#category-4-extensions-samples-13-18-21-25)
 - [Category 5: Advanced (Samples 19-20)](#category-5-advanced-samples-19-20)
-- [Category 6: Onboarding & Guidelines (Samples 26-37)](#category-6-onboarding--guidelines-samples-26-37)
+- [Category 6: Onboarding & Guidelines (Samples 26-42)](#category-6-onboarding--guidelines-samples-26-42)
 - [Key Patterns Across All Samples](#key-patterns-across-all-samples)
 - [Sample Execution Order (Recommended)](#sample-execution-order-recommended)
 - [Sample Coverage Matrix](#sample-coverage-matrix)
@@ -37,19 +37,18 @@ description: 37 progressive samples covering basic workflows, compensation, para
 
 ### Samples 1–2: `HelloWorldSample.cs`, `DataPassingSample.cs`
 
-- **1**: Minimal `CreateWorkflow`, one inline op, `CreateSmith`, `ForgeAsync`.
+- **1**: Minimal `CreateWorkflow`, one class-based op (`GreetingOperation`), `CreateFoundry`, `CreateSmith`, `ForgeAsync`.
 - **2**: `SetProperty` / `GetPropertyOrDefault` between steps.
 
 ```csharp
-var workflow = WorkflowForge.CreateWorkflow("HelloWorld")
-    .AddOperation("SayHello", (foundry, ct) => {
-        foundry.Logger.LogInformation("Hello, World!");
-        return Task.CompletedTask;
-    })
+var workflow = WorkflowForge.CreateWorkflow()
+    .WithName("HelloWorldWorkflow")
+    .AddOperation(new GreetingOperation("Hello from WorkflowForge!"))
     .Build();
 
+using var foundry = WorkflowForge.CreateFoundry("HelloWorldWorkflow");
 using var smith = WorkflowForge.CreateSmith();
-await smith.ForgeAsync(workflow);
+await smith.ForgeAsync(workflow, foundry);
 ```
 
 ```csharp
@@ -176,14 +175,15 @@ public override async Task RestoreAsync(...) {
 
 ### Sample 8: BuiltInOperationsSample.cs
 
-One workflow touches `LoggingOperation`, `DelayOperation`, `ConditionalWorkflowOperation`, `ForEachWorkflowOperation`, `ActionWorkflowOperation`, and `DelegateWorkflowOperation`.
+One workflow touches `LoggingOperation`, `DelayOperation`, `DelegateWorkflowOperation`, `ActionWorkflowOperation`, and a custom `WorkflowOperationBase`-derived `CustomTimedOperation`. (Conditional and loop composition live in Samples 5-6, not here.)
 
 **Snippet**:
 ```csharp
-.AddOperation(new LoggingOperation("Message", WorkflowForgeLogLevel.Information))
-.AddOperation(new DelayOperation(TimeSpan.FromSeconds(1)))
-.AddOperation(new ConditionalWorkflowOperation(...))
-.AddOperation(ForEachWorkflowOperation.CreateSharedInput(operations))
+foundry.AddOperation(LoggingOperation.Info("Starting delay operations demonstration"));
+foundry.AddOperation(DelayOperation.FromSeconds(1));
+foundry.AddOperation(new CustomTimedOperation("Custom operation with timing", TimeSpan.FromMilliseconds(300)));
+foundry.AddOperation(new DelegateWorkflowOperation("CounterIncrement", (input, foundry, token) => { ... }));
+foundry.AddOperation(new ActionWorkflowOperation("ActionOperation", async (input, foundry, token) => { ... }));
 ```
 
 ---
@@ -206,29 +206,20 @@ var config = serviceProvider.GetRequiredService<IOptions<WorkflowForgeOptions>>(
 
 ### Sample 10: ConfigurationProfilesSample.cs
 
-Two presets: strict prod vs higher throughput (`ContinueOnError`).
+Six configuration profiles for different environments: Minimal (zero setup), Development (verbose logging), Production (correlation IDs, audit-style output), High Performance (minimal logging and delays), Options pattern (bound from `appsettings.json`), and Custom (tailored features).
 
 ```csharp
-var productionOptions = new WorkflowForgeOptions
-{
-    Enabled = true,
-    ContinueOnError = false,
-    FailFastCompensation = false,
-    ThrowOnCompensationError = true,
-    EnableOutputChaining = true
-};
+// Minimal: just create a foundry with defaults
+using var foundry = WorkflowForge.CreateFoundry("MinimalConfig");
 
-var highThroughputOptions = new WorkflowForgeOptions
-{
-    Enabled = true,
-    ContinueOnError = true,
-    FailFastCompensation = false,
-    ThrowOnCompensationError = false,
-    EnableOutputChaining = true
-};
+// Options pattern: bind WorkflowForgeOptions from appsettings.json
+services.Configure<WorkflowForgeOptions>(
+    configuration.GetSection(WorkflowForgeOptions.DefaultSectionName));
+var settings = serviceProvider
+    .GetRequiredService<IOptions<WorkflowForgeOptions>>().Value;
 
-var productionFoundry = WorkflowForge.CreateFoundry("Workflow", options: productionOptions);
-var highPerfFoundry = WorkflowForge.CreateFoundry("Workflow", options: highThroughputOptions);
+using var optionsFoundry = WorkflowForge.CreateFoundry("OptionsPatternConfig");
+optionsFoundry.Properties["max_concurrent"] = settings.MaxConcurrentWorkflows;
 ```
 
 ---
@@ -366,7 +357,7 @@ foundry.EnablePerformanceMonitoring();
 
 var stats = foundry.GetPerformanceStatistics();
 Console.WriteLine($"Total Duration: {stats.TotalDuration}ms");
-Console.WriteLine($"Memory Allocated: {stats.TotalMemoryAllocated}KB");
+Console.WriteLine($"Memory Allocated: {stats.TotalMemoryAllocated} bytes");
 ```
 
 **Extension**: WorkflowForge.Extensions.Observability.Performance (no extra third-party packages).
@@ -375,7 +366,7 @@ Console.WriteLine($"Memory Allocated: {stats.TotalMemoryAllocated}KB");
 
 ### Sample 18: PersistenceSample.cs
 
-`UsePersistence` with a provider (sample uses `FilePersistenceProvider`); checkpoints follow your options.
+`UsePersistence` with a provider. The sample uses `FilePersistenceProvider` from `WorkflowForge.Samples.BasicConsole` only (not shipped on NuGet); checkpoints follow your options.
 
 ```csharp
 var persistenceProvider = new FilePersistenceProvider("./state");
@@ -409,21 +400,27 @@ await smith.ForgeWithRecoveryAsync(
 
 ### Sample 22: ResilienceRecoverySample.cs
 
-Polly retries transient failures; recovery replays after restart.
+The base Resilience package's `RetryMiddleware` retries transient failures; recovery replays after restart.
 
 ```csharp
-// Add resilience middleware to foundry
-foundry.UsePollyRetry(maxRetryAttempts: 3);
+// Add base Resilience retry middleware to foundry
+var retry = RetryMiddleware.WithExponentialBackoff(
+    foundry.Logger,
+    initialDelay: TimeSpan.FromMilliseconds(25),
+    maxDelay: TimeSpan.FromMilliseconds(75),
+    maxAttempts: 2);
+foundry.AddMiddleware(retry);
 
 // Execute with recovery support
 await smith.ForgeWithRecoveryAsync(
     workflow, foundry, persistenceProvider,
-    foundryKey, workflowKey);
+    foundryKey, workflowKey,
+    new RecoveryMiddlewareOptions { MaxRetryAttempts = 3, ... });
 
 // Workflow benefits from both retry and recovery
 ```
 
-**Extensions**: Resilience.Polly and Persistence.Recovery together.
+**Extensions**: Resilience (base) and Persistence.Recovery together.
 
 ---
 
@@ -554,7 +551,7 @@ Classes when you need DI or tests; lambdas for glue.
 
 ---
 
-## Category 6: Onboarding & Guidelines (Samples 26-37)
+## Category 6: Onboarding & Guidelines (Samples 26-42)
 
 ### Sample 26: DependencyInjectionSample.cs
 
@@ -890,11 +887,78 @@ foundry.UsePersistence(provider, new PersistenceOptions
 
 ---
 
+### Sample 38: InstanceSignalSample.cs
+
+**Extension**: `WorkflowForge.Extensions.Instances`.
+
+Start a workflow, pause on `WaitForSignalWorkflowOperation("approve")`, then call `SignalAsync` to finish. A pause is control flow, not a failure, so compensation does not run. In-memory state is lost when the process exits.
+
+```csharp
+var runner = new WorkflowInstanceRunner(registry);
+var id = await runner.StartAsync("ApproveShip", 1);
+await runner.SignalAsync(id, "approve", payload: "manager-ok");
+```
+
+---
+
+### Sample 39: InstanceRestartSample.cs
+
+**Extension**: `WorkflowForge.Extensions.Instances` + `WorkflowForge.Extensions.Persistence.Sqlite`.
+
+Durable restart through the SQLite persistence package: the snapshot lives in a real database file, and a brand-new provider and runner over that file resume the instance — the same thing that would happen after a process exit. Typed input (an `int`) survives the JSON round-trip through the database.
+
+```csharp
+var provider1 = SqliteWorkflowPersistenceProvider.CreateFileBacked(dbPath);
+var runner1 = new WorkflowInstanceRunner(provider1, registry);
+var id = await runner1.StartAsync("RestartDemo", 1, input: 42);
+
+// Simulated restart: nothing shared with the first runner except the file.
+var provider2 = SqliteWorkflowPersistenceProvider.CreateFileBacked(dbPath);
+var runner2 = new WorkflowInstanceRunner(provider2, registry);
+await runner2.SignalAsync(id, "continue", 1);
+```
+
+---
+
+### Sample 40: InstanceSqliteConcurrentSample.cs
+
+**Extension**: `WorkflowForge.Extensions.Instances` + `WorkflowForge.Extensions.Persistence.Sqlite`.
+
+Uses the package's `SqliteWorkflowPersistenceProvider` (optimistic concurrency via `TrySaveIfVersionAsync`). The workflow waits on `approve` first; two parallel `approve` signals then race and exactly one wins. Each persistence operation opens its own connection, so the race is resolved by the database's conditional update — the same outcome two separate processes would get. The winner's resume runs `Charge` once, then `Ship`, so the sample's `chargeCount` assertion actually guards the winning resume.
+
+---
+
+### Sample 41: InstanceEventKeyFanoutSample.cs
+
+**Extension**: `WorkflowForge.Extensions.Instances`.
+
+Starts three instances waiting on `("shipment-arrived", "dock-A")` and one waiting on `("shipment-arrived", "dock-B")`. A publish with a wrong key reaches nobody; one `PublishSignalAsync("shipment-arrived", "dock-A", payload)` fans out to all three dock-A waiters while the dock-B instance keeps waiting. Publish requires a provider implementing `IWorkflowInstanceQuery` (the in-memory provider does).
+
+```csharp
+var op = new WaitForSignalWorkflowOperation("shipment-arrived", "dock-A");
+var delivered = await runner.PublishSignalAsync("shipment-arrived", "dock-A", payload: "containers");
+```
+
+---
+
+### Sample 42: InstanceSignalDeliverySample.cs
+
+**Extension**: `WorkflowForge.Extensions.Instances`.
+
+Direct delivery resumes exactly one instance via an envelope carrying its id; Channel delivery queues envelopes through `ChannelWorkflowSignalDelivery`, and an envelope without an instance id publishes by (name, key) to every matching waiter. The channel isolates per-envelope failures through `SignalFailed` without stopping the drain loop.
+
+```csharp
+await direct.DeliverAsync(new WorkflowSignalEnvelope { InstanceId = id, SignalName = "approve" });
+await channel.DeliverAsync(new WorkflowSignalEnvelope { SignalName = "approve", EventKey = "batch-7" });
+```
+
+---
+
 ## Key Patterns Across All Samples
 
 - Almost every sample uses `foundry.Properties` for shared state.
 - Class-based `WorkflowOperationBase` types are the default recommendation once logic grows past a short lambda.
-- Thirteen samples turn on an extension package (logging, resilience, observability, validation, audit, persistence, recovery, DI, and similar).
+- Twenty-two of the 42 samples reference an extension package (logging, resilience, observability, validation, audit, persistence, recovery, DI, instances, and similar).
 - Two samples walk compensation in detail.
 - The runtime still calls `RestoreAsync` on failure in every run.
 - Configuration-focused samples are 9, 10, and 25.
@@ -917,6 +981,7 @@ Suggested order for a first read:
 | Observability and validation | 13, 17, 23, 24, 25 |
 | Resilience and lifecycle edge cases | 14, 28, 29, 30, 31, 27 |
 | Persistence stack | 18, 21, 22, 16, 15 |
+| Instances | 38, 39, 40, 41, 42 |
 | Patterns and “everything on” | 20, 19 |
 
 Within a phase you can reorder. Sample 19 assumes you have skimmed the extensions it stacks.
@@ -960,6 +1025,7 @@ Within a phase you can reorder. Sample 19 assumes you have skimmed the extension
 | Automatic OpenTelemetry spans | 35 |
 | Audit detail levels | 36 |
 | Persistence triggers | 37 |
+| Instances (signals, restart, SQLite concurrency, event-key fan-out, delivery modes) | 38, 39, 40, 41, 42 |
 | Multi-extension stack | 19 |
 
 ---

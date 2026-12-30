@@ -13,23 +13,16 @@ public class ResilienceRecoverySampleShould
     [Fact]
     public async Task CompleteAfterResume_GivenRecoveryPlusResilience()
     {
-        // Arrange: a flaky workflow that fails first two attempts of its flaky step
+        // Arrange: a flaky workflow whose flaky step fails until the test opens the gate between
+        // the two runs. No wall-clock window: the failure and the recovery are deterministic.
+        var transientConditionCleared = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var workflow = WorkflowForge.CreateWorkflow()
             .WithName("ResilienceRecoveryDemo_Test")
-            .AddOperation("Init", async (foundry, ct) =>
-            {
-                if (!foundry.TryGetProperty<DateTimeOffset>("startedAt", out _))
-                {
-                    foundry.SetProperty("startedAt", DateTimeOffset.UtcNow);
-                }
-            })
             .AddOperation("Flaky", async (foundry, ct) =>
             {
-                var startedAt = foundry.GetPropertyOrDefault("startedAt", DateTimeOffset.UtcNow);
-                var elapsed = DateTimeOffset.UtcNow - startedAt;
-                if (elapsed < TimeSpan.FromMilliseconds(200))
+                if (!transientConditionCleared.Task.IsCompleted)
                 {
-                    throw new InvalidOperationException($"Flaky failed due to transient condition ({elapsed.TotalMilliseconds:F0}ms)");
+                    throw new InvalidOperationException("Flaky failed due to transient condition");
                 }
             })
             .AddOperation("Finalize", async (foundry, ct) =>
@@ -58,8 +51,8 @@ public class ResilienceRecoverySampleShould
             Assert.True(provider.Count > 0);
         }
 
-        // Give the transient window time to elapse
-        await Task.Delay(300);
+        // Clear the transient condition so the resumed run gets past the flaky step
+        transientConditionCleared.SetResult(true);
 
         // Second run: recovery + retry completes
         using (var f2 = WorkflowForge.CreateFoundry("ResilienceRecoveryDemo_Test"))
@@ -83,7 +76,6 @@ public class ResilienceRecoverySampleShould
                 new RecoveryMiddlewareOptions { MaxRetryAttempts = 2, BaseDelay = TimeSpan.FromMilliseconds(10), UseExponentialBackoff = true });
 
             Assert.True(f2.GetPropertyOrDefault("done", false));
-            // Transient window should have elapsed across resume, so completion expected
         }
     }
 

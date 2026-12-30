@@ -55,14 +55,16 @@ namespace WorkflowForge.Extensions.Resilience.Strategies
         /// <inheritdoc />
         public override TimeSpan GetRetryDelay(int attemptNumber, Exception? exception)
         {
-            if (attemptNumber <= 1)
-                return TimeSpan.Zero;
-
-            // Calculate exponential delay: baseDelay * (multiplier ^ (attemptNumber - 2))
-            // attemptNumber - 2 because we want first retry to use base delay
-            var retryNumber = attemptNumber - 1;
-            var exponentialDelay = TimeSpan.FromMilliseconds(
-                _baseDelay.TotalMilliseconds * Math.Pow(_backoffMultiplier, retryNumber - 1));
+            // Calculate exponential delay: baseDelay * (multiplier ^ (attemptNumber - 1)).
+            // attemptNumber is the just-failed 1-based attempt, so the first retry
+            // (attemptNumber 1) waits the base delay, the second retry twice that, and so on.
+            // Cap in milliseconds BEFORE constructing the TimeSpan: the raw product overflows
+            // TimeSpan for large attempt numbers, which would throw before the cap could apply.
+            // The comparison also absorbs infinity and NaN (both fail the '<' and take the cap).
+            var rawMilliseconds = _baseDelay.TotalMilliseconds * Math.Pow(_backoffMultiplier, attemptNumber - 1);
+            var maxMilliseconds = _maxDelay.TotalMilliseconds;
+            var exponentialMilliseconds = rawMilliseconds < maxMilliseconds ? rawMilliseconds : maxMilliseconds;
+            var exponentialDelay = TimeSpan.FromMilliseconds(exponentialMilliseconds);
 
             // Cap at max delay
             var actualDelay = exponentialDelay > _maxDelay ? _maxDelay : exponentialDelay;
@@ -76,11 +78,21 @@ namespace WorkflowForge.Extensions.Resilience.Strategies
                 }
 
                 var jitterFactor = 1.0 + (jitterSample - 0.5) * 0.5;
-                actualDelay = TimeSpan.FromMilliseconds(actualDelay.TotalMilliseconds * jitterFactor);
-                if (actualDelay > _maxDelay)
+                var jitteredMilliseconds = actualDelay.TotalMilliseconds * jitterFactor;
+                // Cap in milliseconds first: multiplying an already-large max delay by the
+                // jitter factor can exceed TimeSpan.MaxValue before the TimeSpan is built.
+                if (jitteredMilliseconds >= maxMilliseconds)
+                {
                     actualDelay = _maxDelay;
-                if (actualDelay < TimeSpan.Zero)
+                }
+                else if (jitteredMilliseconds <= 0)
+                {
                     actualDelay = TimeSpan.Zero;
+                }
+                else
+                {
+                    actualDelay = TimeSpan.FromMilliseconds(jitteredMilliseconds);
+                }
             }
 
             Logger?.LogDebug("Calculated retry delay for attempt {AttemptNumber}: {DelayMs}ms (exponential: {ExponentialMs}ms, capped: {IsCapped})",

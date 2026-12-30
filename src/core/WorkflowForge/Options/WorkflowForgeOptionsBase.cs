@@ -40,7 +40,7 @@ namespace WorkflowForge.Options
         public abstract IList<string> Validate();
 
         /// <summary>
-        /// Creates a deep copy of this options instance.
+        /// Creates a shallow copy of this options instance.
         /// </summary>
         /// <returns>A new instance with the same configuration values.</returns>
         public abstract object Clone();

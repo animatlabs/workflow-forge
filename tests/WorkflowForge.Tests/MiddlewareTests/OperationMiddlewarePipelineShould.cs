@@ -55,6 +55,50 @@ namespace WorkflowForge.Tests.MiddlewareTests
             Assert.Equal(new[] { "outer", "inner", "outer", "inner" }, order);
         }
 
+        [Fact]
+        public async Task SucceedWithoutLeakingException_GivenNextThrowsOnceThenSucceeds()
+        {
+            var operationInvocations = 0;
+            using var foundry = WorkflowForge.CreateFoundry("RetryAfterFailure");
+            foundry.AddMiddleware(new RetryOnceOnFailureMiddleware());
+            foundry.AddOperation(new DelegateWorkflowOperation("Work", (_, _, _) =>
+            {
+                if (Interlocked.Increment(ref operationInvocations) == 1)
+                {
+                    throw new InvalidOperationException("First attempt fails");
+                }
+
+                return Task.FromResult<object?>("done");
+            }));
+
+            // Act - the first attempt throws; the middleware retries and the success must surface
+            await foundry.ForgeAsync();
+
+            // Assert
+            Assert.Equal(2, operationInvocations);
+        }
+
+        private sealed class RetryOnceOnFailureMiddleware : IWorkflowOperationMiddleware
+        {
+            public async Task<object?> ExecuteAsync(
+                IWorkflowOperation operation,
+                IWorkflowFoundry foundry,
+                object? inputData,
+                Func<CancellationToken, Task<object?>> next,
+                CancellationToken cancellationToken = default)
+            {
+                try
+                {
+                    return await next(cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception)
+                {
+                    // The foundry pipeline delivers operation failures wrapped, so retry on any failure
+                    return await next(cancellationToken).ConfigureAwait(false);
+                }
+            }
+        }
+
         private sealed class RetryingMiddleware : IWorkflowOperationMiddleware
         {
             private readonly int _attempts;

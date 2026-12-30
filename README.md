@@ -14,7 +14,7 @@
 
 Workflow orchestration for .NET. The core package has no dependencies. Benchmarks show high workflow throughput, microsecond-scale operation latency, and modest steady-state allocation.
 
-**Version**: 2.2.0  
+**Version**: 2.3.0  
 **License**: MIT  
 **Compatibility**: .NET Standard 2.0
 
@@ -31,7 +31,7 @@ Against Workflow Core and Elsa, published runs hit **2-583×** faster execution 
 - Memory grows roughly linearly with workflow size
 - Shared-state workflows use **`ConcurrentDictionary`**
 - **Fluent API**: `AddOperations()`, `AddParallelOperations()`
-- **Sagas**: override `RestoreAsync`; the default skips operations that do not restore
+- **Sagas**: override `RestoreAsync` to undo completed operations; the base class provides a no-op default, so operations without custom restore logic are safely no-oped during compensation
 - **`OnBeforeExecuteAsync` / `OnAfterExecuteAsync`** for setup and teardown (no separate middleware requirement for that)
 - **Russian Doll** operation middleware pipeline
 - **Lifecycle events** for workflows, operations, and compensation (SRP-friendly splits)
@@ -41,7 +41,9 @@ Against Workflow Core and Elsa, published runs hit **2-583×** faster execution 
 
 Extensions pull in NuGet packages only where needed. Validation uses **DataAnnotations** from the BCL.
 
-### Packages (1 core + 11 extensions + Testing)
+### Packages (16: 1 core + 14 extensions + Testing)
+
+**Hosting**: Microsoft.Extensions.DependencyInjection integration
 
 **Logging**: Serilog (structured)
 
@@ -49,7 +51,9 @@ Extensions pull in NuGet packages only where needed. Validation uses **DataAnnot
 
 **Observability**: ASP.NET Core health checks; OpenTelemetry; performance monitoring extension
 
-**Persistence**: abstractions; recovery and resume
+**Persistence**: abstractions; recovery and resume; relational base and SQLite provider
+
+**Instances**: external signals and wait states on top of `IWorkflowPersistenceProvider`
 
 **Validation**: DataAnnotations on workflows
 
@@ -147,7 +151,7 @@ Details: [Architecture](docs/architecture/overview.md)
 
 ## Examples
 
-**37 samples** across basics, control flow, configuration, middleware, events, all packages, and integration-style demos.
+**42 samples** across basics, control flow, configuration, middleware, events, all packages, Instances (signals, restart, SQLite concurrency, event-key fan-out, delivery modes), and integration-style demos.
 
 [Basic console sample](src/samples/WorkflowForge.Samples.BasicConsole/README.md) · [Samples guide](docs/getting-started/samples-guide.md)
 
@@ -161,9 +165,9 @@ Details: [Architecture](docs/architecture/overview.md)
 | Design and components | [Architecture](docs/architecture/overview.md) |
 | Operations | [Operations](docs/core/operations.md) |
 | Lifecycle events | [Events](docs/core/events.md) |
-| Extensions (11 + Testing) | [Extensions](docs/extensions/index.md) |
+| Extensions (14 + Testing) | [Extensions](docs/extensions/index.md) |
 | Configuration | [Configuration](docs/core/configuration.md) |
-| API reference | [API hub](docs/reference/api-reference.md) |
+| API reference | [API reference](https://animatlabs.com/workflow-forge/api/) |
 | Benchmarks and tuning | [Performance](docs/performance/performance.md) |
 | vs. Workflow Core and Elsa | [Competitive analysis](docs/performance/competitive-analysis.md) |
 | Sample index | [Samples guide](docs/getting-started/samples-guide.md) |
@@ -174,13 +178,13 @@ Details: [Architecture](docs/architecture/overview.md)
 
 ## Benchmarks
 
-**State machine** (25 transitions):
+**State transitions** (25, counted loop):
 
 | Runtime | WorkflowForge | Workflow Core | Elsa |
 |---------|---------------|---------------|------|
-| .NET 10.0 | 59.3μs | 17133μs (288x) | 34627μs (583x) |
-| .NET 8.0 | 59.7μs | 13798μs (231x) | 33184μs (555x) |
-| .NET FX 4.8 | 55.9μs | 15166μs (271x) | N/A |
+| .NET 10.0 | 59.3μs | 17133μs (289x) | 34627μs (584x) |
+| .NET 8.0 | 59.7μs | 13798μs (231x) | 33184μs (556x) |
+| .NET FX 4.8 | 55.9μs | 15166μs (272x) | N/A |
 
 **Sequential workflow** (10 operations):
 
@@ -188,9 +192,9 @@ Details: [Architecture](docs/architecture/overview.md)
 |---------|---------------|---------------|------|
 | .NET 10.0 | 119μs | 7074μs (60-186x) | 22028μs |
 | .NET 8.0 | 127μs | 5661μs (45-144x) | 18257μs |
-| .NET FX 4.8 | 110μs | 5896μs (53x) | N/A |
+| .NET FX 4.8 | 110μs | 5896μs (54x) | N/A |
 
-On **.NET 10.0**, state machine vs. Elsa reaches **584×**. For internal latency, throughput, and allocation, see [Performance](docs/performance/performance.md). The full competitive set is in [Competitive analysis](docs/performance/competitive-analysis.md).
+On **.NET 10.0**, state transitions vs. Elsa reaches **584×**. For internal latency, throughput, and allocation, see [Performance](docs/performance/performance.md). The full competitive set is in [Competitive analysis](docs/performance/competitive-analysis.md).
 
 ---
 

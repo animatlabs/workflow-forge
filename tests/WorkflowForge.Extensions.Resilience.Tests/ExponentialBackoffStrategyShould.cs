@@ -111,14 +111,14 @@ public class ExponentialBackoffStrategyShould
         var strategy = new ExponentialBackoffStrategy(baseDelay, maxDelay, maxAttempts, multiplier, enableJitter: false);
 
         // Act
-        var delay1 = strategy.GetRetryDelay(1, null); // Should be 0 for first attempt
-        var delay2 = strategy.GetRetryDelay(2, null); // Should be base delay
-        var delay3 = strategy.GetRetryDelay(3, null); // Should be base * multiplier
+        var delay1 = strategy.GetRetryDelay(1, null); // First retry uses the base delay
+        var delay2 = strategy.GetRetryDelay(2, null); // Should be base * multiplier
+        var delay3 = strategy.GetRetryDelay(3, null); // Should be base * multiplier^2
 
         // Assert
-        Assert.Equal(TimeSpan.Zero, delay1);
-        Assert.Equal(TimeSpan.FromMilliseconds(100), delay2);
-        Assert.Equal(TimeSpan.FromMilliseconds(200), delay3);
+        Assert.Equal(TimeSpan.FromMilliseconds(100), delay1);
+        Assert.Equal(TimeSpan.FromMilliseconds(200), delay2);
+        Assert.Equal(TimeSpan.FromMilliseconds(400), delay3);
     }
 
     [Fact]
@@ -300,6 +300,59 @@ public class ExponentialBackoffStrategyShould
         }
 
         Assert.True(delays.Count > 1, "Jitter should produce varying delays");
+    }
+
+    [Fact]
+    public void CapAtMaxDelayExactly_GivenVeryLargeAttemptNumber()
+    {
+        var maxDelay = TimeSpan.FromSeconds(30);
+        var strategy = new ExponentialBackoffStrategy(
+            TimeSpan.FromMilliseconds(100),
+            maxDelay,
+            maxAttempts: 100,
+            backoffMultiplier: 2.0,
+            enableJitter: false);
+
+        var delay = strategy.GetRetryDelay(100, null);
+
+        Assert.Equal(maxDelay, delay);
+    }
+
+    [Fact]
+    public void StayWithinMaxDelay_GivenVeryLargeAttemptNumberWithJitter()
+    {
+        var maxDelay = TimeSpan.FromSeconds(30);
+        var strategy = new ExponentialBackoffStrategy(
+            TimeSpan.FromMilliseconds(100),
+            maxDelay,
+            maxAttempts: 100,
+            backoffMultiplier: 2.0,
+            enableJitter: true);
+
+        for (var i = 0; i < 20; i++)
+        {
+            var delay = strategy.GetRetryDelay(100, null);
+            Assert.True(delay <= maxDelay, $"Delay {delay.TotalMilliseconds}ms should not exceed max delay");
+            Assert.True(delay >= TimeSpan.Zero, $"Delay {delay.TotalMilliseconds}ms should not be negative");
+        }
+    }
+
+    [Fact]
+    public void CapBeforeTimeSpanOverflow_GivenJitterWithHugeMaxDelay()
+    {
+        var strategy = new ExponentialBackoffStrategy(
+            baseDelay: TimeSpan.FromDays(1),
+            maxDelay: TimeSpan.FromDays(9_000_000),
+            maxAttempts: 2,
+            backoffMultiplier: 2.0,
+            enableJitter: true);
+
+        for (var i = 0; i < 100; i++)
+        {
+            var delay = strategy.GetRetryDelay(1, new InvalidOperationException());
+            Assert.True(delay <= TimeSpan.FromDays(9_000_000));
+            Assert.True(delay >= TimeSpan.Zero);
+        }
     }
 
     [Fact]

@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using WorkflowForge.Abstractions;
+using WorkflowForge.Exceptions;
 using WorkflowForge.Extensions.Resilience.Abstractions;
 
 namespace WorkflowForge.Extensions.Resilience
@@ -59,6 +60,15 @@ namespace WorkflowForge.Extensions.Resilience
             {
                 _logger?.LogWarning("Circuit breaker is open for operation {OperationName}: {Message}",
                     operationName, ex.Message);
+                throw;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (WorkflowPausedException)
+            {
+                // A pause is control flow, not a failure.
                 throw;
             }
             catch (Exception ex)

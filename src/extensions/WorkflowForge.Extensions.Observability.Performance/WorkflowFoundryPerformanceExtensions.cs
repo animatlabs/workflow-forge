@@ -47,6 +47,7 @@ namespace WorkflowForge.Extensions.Observability.Performance
         /// True when monitoring is active for the foundry. Re-enabling starts from a fresh set of counters.
         /// </returns>
         /// <exception cref="ArgumentNullException">Thrown when foundry is null.</exception>
+        /// <exception cref="InvalidOperationException">Thrown when the foundry has no service store to record statistics in.</exception>
         public static bool EnablePerformanceMonitoring(this IWorkflowFoundry foundry)
         {
             if (foundry == null)
@@ -57,6 +58,10 @@ namespace WorkflowForge.Extensions.Observability.Performance
             {
                 return performanceFoundry.EnablePerformanceMonitoring();
             }
+
+            if (foundry.Services == null)
+                throw new InvalidOperationException(
+                    "The foundry exposes no service store, so performance statistics have nowhere to be recorded. Use a foundry that provides Services.");
 
             // Standard foundry: store a fresh statistics accumulator under the well-known key. The
             // PerformanceStatisticsMiddleware resolves that key on each operation and records into it.

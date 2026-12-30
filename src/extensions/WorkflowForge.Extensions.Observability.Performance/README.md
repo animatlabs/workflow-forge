@@ -176,6 +176,19 @@ foreach (var opStats in stats.GetAllOperationStatistics())
 }
 ```
 
+## Shared observability settings
+
+Bind `ObservabilitySettings.SectionName` (`WorkflowForge:Observability`) and pass the same
+instance to each extension so one switch controls the whole observability stack:
+
+```csharp
+using WorkflowForge.Extensions.Observability.Performance.Configurations;
+
+var settings = new ObservabilitySettings { EnablePerformance = true };
+foundry.EnablePerformanceMonitoringFromSettings(settings);
+```
+
+
 ## Links
 
 - [Getting Started](https://animatlabs.com/workflow-forge/getting-started/getting-started/)

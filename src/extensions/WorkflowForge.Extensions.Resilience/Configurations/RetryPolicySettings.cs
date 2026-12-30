@@ -15,7 +15,7 @@ namespace WorkflowForge.Extensions.Resilience.Configurations
         public RetryStrategyType StrategyType { get; set; } = RetryStrategyType.None;
 
         /// <summary>
-        /// Gets or sets the maximum number of retry attempts.
+        /// Gets or sets the maximum number of attempts (including the initial attempt).
         /// </summary>
         [Range(0, 100, ErrorMessage = "MaxAttempts must be between 0 and 100")]
         public int MaxAttempts { get; set; } = 3;

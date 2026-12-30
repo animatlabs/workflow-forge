@@ -33,6 +33,12 @@ Workflow-, operation-, and compensation-level hooks live on different surfaces s
 - **Metrics**: Durations and counts from args
 - **Integrations**: Forward to APM, queues, dashboards
 
+### Lifecycle events vs external signals
+
+Lifecycle events are **synchronous observers** in the same process. They do not pause execution, persist wait state, or survive application restart.
+
+To wait for a manager approval, webhook, or other **external** event across restarts, use the optional **Instances** extension (`WorkflowInstanceRunner`, `SignalAsync`, persistence via `IWorkflowPersistenceProvider`). That path uses `WorkflowPausedException` in core as control-flow only (no compensation). See [Instances and signals](../architecture/instances-and-signals.md).
+
 ---
 
 ## Event System Design

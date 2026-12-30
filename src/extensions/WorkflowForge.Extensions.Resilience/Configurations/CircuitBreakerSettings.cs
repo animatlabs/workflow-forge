@@ -15,7 +15,7 @@ namespace WorkflowForge.Extensions.Resilience.Configurations
         public bool IsEnabled { get; set; } = false;
 
         /// <summary>
-        /// Gets or sets the failure threshold to open the circuit.
+        /// Gets or sets the number of failures within <see cref="TimeWindow"/> that opens the circuit.
         /// </summary>
         [Range(1, 1000, ErrorMessage = "FailureThreshold must be between 1 and 1000")]
         public int FailureThreshold { get; set; } = 5;
@@ -28,14 +28,14 @@ namespace WorkflowForge.Extensions.Resilience.Configurations
         public TimeSpan TimeWindow { get; set; } = TimeSpan.FromMinutes(1);
 
         /// <summary>
-        /// Gets or sets the duration to keep the circuit open.
+        /// Gets or sets the duration to keep the circuit open before allowing a probe request.
         /// </summary>
         [Range(typeof(TimeSpan), "00:00:01", "01:00:00",
                ErrorMessage = "OpenDuration must be between 1 second and 1 hour")]
         public TimeSpan OpenDuration { get; set; } = TimeSpan.FromSeconds(30);
 
         /// <summary>
-        /// Gets or sets the number of test requests in half-open state.
+        /// Gets or sets the number of concurrent test requests allowed in the half-open state.
         /// </summary>
         [Range(1, 100, ErrorMessage = "HalfOpenTestRequests must be between 1 and 100")]
         public int HalfOpenTestRequests { get; set; } = 1;
@@ -49,20 +49,41 @@ namespace WorkflowForge.Extensions.Resilience.Configurations
         {
             var results = new List<ValidationResult>();
 
-            if (OpenDuration < TimeWindow)
+            if (FailureThreshold < 1)
             {
                 results.Add(new ValidationResult(
-                    "OpenDuration should typically be greater than or equal to TimeWindow",
-                    new[] { nameof(OpenDuration), nameof(TimeWindow) }));
+                    "FailureThreshold must be at least 1.",
+                    new[] { nameof(FailureThreshold) }));
+            }
+
+            if (TimeWindow < TimeSpan.FromSeconds(1) || TimeWindow > TimeSpan.FromHours(1))
+            {
+                results.Add(new ValidationResult(
+                    "TimeWindow must be between 1 second and 1 hour.",
+                    new[] { nameof(TimeWindow) }));
+            }
+
+            if (OpenDuration < TimeSpan.FromSeconds(1) || OpenDuration > TimeSpan.FromHours(1))
+            {
+                results.Add(new ValidationResult(
+                    "OpenDuration must be between 1 second and 1 hour.",
+                    new[] { nameof(OpenDuration) }));
+            }
+
+            if (HalfOpenTestRequests < 1)
+            {
+                results.Add(new ValidationResult(
+                    "HalfOpenTestRequests must be at least 1.",
+                    new[] { nameof(HalfOpenTestRequests) }));
             }
 
             return results;
         }
 
         /// <summary>
-        /// Creates a deep copy of the current circuit breaker settings.
+        /// Creates a deep copy of the current settings.
         /// </summary>
-        /// <returns>A new CircuitBreakerSettings instance with copied values.</returns>
+        /// <returns>A new <see cref="CircuitBreakerSettings"/> instance with copied values.</returns>
         public CircuitBreakerSettings Clone()
         {
             return new CircuitBreakerSettings

@@ -13,8 +13,8 @@ public class Scenario9_StateMachine_Elsa : IWorkflowScenario
     private IServiceProvider _serviceProvider = null!;
     private IWorkflowRunner _workflowRunner = null!;
 
-    public string Name => "State Machine";
-    public string Description => $"Execute {_parameters.OperationCount} state transitions";
+    public string Name => "State Transitions";
+    public string Description => $"Execute {_parameters.OperationCount} state transitions in a counted loop";
 
     public Scenario9_StateMachine_Elsa(ScenarioParameters parameters)
     {

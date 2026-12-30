@@ -19,9 +19,11 @@ namespace WorkflowForge.Extensions.Observability.HealthChecks
         /// <param name="foundry">The workflow foundry.</param>
         /// <param name="checkInterval">Optional interval for periodic health checks. If null, periodic checks are disabled.</param>
         /// <returns>
-        /// A new health check service instance. The service is also registered on
-        /// <see cref="IWorkflowExecutionContext.Services"/> so it is disposed when the foundry lease ends;
-        /// disposing it yourself as well is safe.
+        /// A new health check service instance. When the foundry exposes a non-null
+        /// <see cref="IWorkflowExecutionContext.Services"/> collection, the service is also registered
+        /// there so it is disposed when the foundry lease ends; disposing it yourself as well is safe.
+        /// If <c>Services</c> is null (possible only with mocks or non-conforming foundries), the
+        /// service is returned unregistered and the caller owns its disposal.
         /// </returns>
         /// <exception cref="ArgumentNullException">Thrown when foundry is null.</exception>
         public static HealthCheckService CreateHealthCheckService(this IWorkflowFoundry foundry, TimeSpan? checkInterval = null)

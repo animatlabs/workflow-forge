@@ -7,7 +7,6 @@
     { "label": "Operations", "path": "core/operations/" },
     { "label": "Extensions", "path": "extensions/" },
     { "label": "Performance", "path": "performance/performance/" },
-    { "label": "API reference", "path": "reference/api-reference/" },
-    { "label": ".NET API", "path": "api/", "docfxSection": true }
+    { "label": "API Reference", "path": "api/", "docfxSection": true }
   ]
 }

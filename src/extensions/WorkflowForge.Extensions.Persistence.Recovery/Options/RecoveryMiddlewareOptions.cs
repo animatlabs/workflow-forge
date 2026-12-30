@@ -32,7 +32,8 @@ namespace WorkflowForge.Extensions.Persistence.Recovery.Options
         }
 
         /// <summary>
-        /// Gets or sets the maximum number of retry attempts before surfacing the last error.
+        /// Gets or sets the maximum number of execution attempts (the initial attempt plus any retries)
+        /// before surfacing the last error.
         /// Must be between 1 and 100.
         /// Default is 3.
         /// </summary>

@@ -18,6 +18,8 @@ namespace WorkflowForge.Extensions.Observability.HealthChecks
         private readonly IWorkflowForgeLogger _logger;
         private readonly ISystemTimeProvider _timeProvider;
         private readonly Timer? _periodicCheckTimer;
+        private readonly object _disposeSync = new();
+        private Task? _periodicCheckTask;
         private int _periodicCheckRunning;
         private volatile bool _disposed;
 
@@ -65,6 +67,9 @@ namespace WorkflowForge.Extensions.Observability.HealthChecks
         {
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _timeProvider = timeProvider ?? SystemTimeProvider.Instance;
+
+            if (checkInterval.HasValue && checkInterval.Value <= TimeSpan.Zero)
+                throw new ArgumentOutOfRangeException(nameof(checkInterval), checkInterval, "The check interval must be a positive TimeSpan.");
 
             if (registerBuiltInHealthChecks)
             {
@@ -140,6 +145,7 @@ namespace WorkflowForge.Extensions.Observability.HealthChecks
         /// <param name="cancellationToken">The cancellation token.</param>
         /// <returns>A dictionary containing the results of all health checks.</returns>
         /// <exception cref="ObjectDisposedException">Thrown when the service has been disposed.</exception>
+        /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled during a check.</exception>
         public async Task<IReadOnlyDictionary<string, HealthCheckResult>> CheckHealthAsync(CancellationToken cancellationToken = default)
         {
             if (_disposed)
@@ -206,6 +212,10 @@ namespace WorkflowForge.Extensions.Observability.HealthChecks
         /// <param name="name">The name of the health check to execute.</param>
         /// <param name="cancellationToken">The cancellation token.</param>
         /// <returns>The health check result, or null if the health check is not found.</returns>
+        /// <remarks>
+        /// Unlike the all-checks overload, this overload does not update <see cref="LastResults"/>
+        /// or <see cref="OverallStatus"/>; it executes the named check and returns its result only.
+        /// </remarks>
         public async Task<HealthCheckResult?> CheckHealthAsync(string name, CancellationToken cancellationToken = default)
         {
             if (_disposed)
@@ -265,6 +275,10 @@ namespace WorkflowForge.Extensions.Observability.HealthChecks
 
                 return (healthCheck.Name, resultWithDuration);
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
                 var duration = _timeProvider.UtcNow - startTime;
@@ -299,22 +313,35 @@ namespace WorkflowForge.Extensions.Observability.HealthChecks
             if (Interlocked.CompareExchange(ref _periodicCheckRunning, 1, 0) != 0)
                 return;
 
-            _ = Task.Run(async () =>
+            lock (_disposeSync)
             {
-                try
-                {
-                    await CheckHealthAsync().ConfigureAwait(false);
-                }
-                catch (Exception ex)
-                {
-                    var errorProperties = _logger.CreateErrorProperties(ex, "PeriodicHealthCheck");
-                    _logger.LogError(errorProperties, ex, HealthCheckLogMessages.PeriodicHealthCheckFailed);
-                }
-                finally
+                if (_disposed)
                 {
                     Interlocked.Exchange(ref _periodicCheckRunning, 0);
+                    return;
                 }
-            });
+
+                _periodicCheckTask = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await CheckHealthAsync().ConfigureAwait(false);
+                    }
+                    catch (ObjectDisposedException) when (_disposed)
+                    {
+                        // Disposal raced the tick; the service is going away.
+                    }
+                    catch (Exception ex)
+                    {
+                        var errorProperties = _logger.CreateErrorProperties(ex, "PeriodicHealthCheck");
+                        _logger.LogError(errorProperties, ex, HealthCheckLogMessages.PeriodicHealthCheckFailed);
+                    }
+                    finally
+                    {
+                        Interlocked.Exchange(ref _periodicCheckRunning, 0);
+                    }
+                });
+            }
         }
 
         /// <summary>
@@ -322,11 +349,29 @@ namespace WorkflowForge.Extensions.Observability.HealthChecks
         /// </summary>
         public void Dispose()
         {
-            if (_disposed)
-                return;
+            Task? pendingCheck;
+            lock (_disposeSync)
+            {
+                if (_disposed)
+                    return;
 
-            _disposed = true;
-            _periodicCheckTimer?.Dispose();
+                _disposed = true;
+                _periodicCheckTimer?.Dispose();
+                pendingCheck = _periodicCheckTask;
+            }
+
+            // Let an in-flight periodic check finish before disposing the checks it is executing.
+            if (pendingCheck != null)
+            {
+                try
+                {
+                    pendingCheck.Wait(TimeSpan.FromSeconds(5));
+                }
+                catch
+                {
+                    // The periodic task already logs its own failures.
+                }
+            }
 
             // Dispose health checks that implement IDisposable
             foreach (var healthCheck in _healthChecks.Values.OfType<IDisposable>())

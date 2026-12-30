@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using WorkflowForge.Abstractions;
+using WorkflowForge.Extensions.Persistence;
 
 namespace WorkflowForge.Extensions.Persistence.Recovery
 {
@@ -18,6 +19,8 @@ namespace WorkflowForge.Extensions.Persistence.Recovery
         /// <param name="foundryKey">The persisted foundry execution identifier.</param>
         /// <param name="workflowKey">The persisted workflow identifier.</param>
         /// <param name="cancellationToken">Token to cancel the resume operation.</param>
+        /// <exception cref="WorkflowPersistenceResumeBlockedException">Thrown when the snapshot records that compensation failed and resume is unsafe.</exception>
+        /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled.</exception>
         Task ResumeAsync(
             Func<IWorkflowFoundry> foundryFactory,
             Func<IWorkflow> workflowFactory,
@@ -33,6 +36,7 @@ namespace WorkflowForge.Extensions.Persistence.Recovery
         /// <param name="catalog">The catalog providing pending snapshots.</param>
         /// <param name="cancellationToken">Token to cancel the resume operation.</param>
         /// <returns>The number of successfully resumed executions.</returns>
+        /// <remarks>Snapshots that are resume-blocked after compensation failure are logged and skipped; they do not throw <see cref="WorkflowPersistenceResumeBlockedException"/>.</remarks>
         Task<int> ResumeAllAsync(
             Func<IWorkflowFoundry> foundryFactory,
             Func<IWorkflow> workflowFactory,

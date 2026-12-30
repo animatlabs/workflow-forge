@@ -1,6 +1,8 @@
 using System;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
+using WorkflowForge.Abstractions;
 
 namespace WorkflowForge.Tests.OrchestrationTests;
 
@@ -69,5 +71,51 @@ public class WorkflowSmithDisposeShould
             smith.Dispose();
         });
         Assert.Null(ex);
+    }
+
+    [Fact]
+    public async Task LeaveUserMiddlewareUndisposed_GivenConcurrentDisposeCalls()
+    {
+        // The smith does not own caller-supplied middleware, matching the foundry contract.
+        var middleware = new CountingDisposableMiddleware();
+        var smith = WorkflowForge.CreateSmith();
+        smith.AddWorkflowMiddleware(middleware);
+
+        using var barrier = new Barrier(2);
+        var tasks = new[]
+        {
+            Task.Run(() =>
+            {
+                barrier.SignalAndWait();
+                smith.Dispose();
+            }),
+            Task.Run(() =>
+            {
+                barrier.SignalAndWait();
+                smith.Dispose();
+            })
+        };
+
+        await Task.WhenAll(tasks);
+
+        Assert.Equal(0, middleware.DisposeCount);
+        middleware.Dispose();
+    }
+
+    private sealed class CountingDisposableMiddleware : IWorkflowMiddleware, IDisposable
+    {
+        private int _disposeCount;
+
+        public int DisposeCount => Volatile.Read(ref _disposeCount);
+
+        public Task ExecuteAsync(IWorkflow workflow, IWorkflowFoundry foundry, Func<Task> next, CancellationToken cancellationToken = default)
+        {
+            return next();
+        }
+
+        public void Dispose()
+        {
+            Interlocked.Increment(ref _disposeCount);
+        }
     }
 }

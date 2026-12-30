@@ -27,7 +27,9 @@ namespace WorkflowForge.Extensions.Persistence.Recovery
             if (configuration == null)
                 throw new ArgumentNullException(nameof(configuration));
             sectionName ??= RecoveryMiddlewareOptions.DefaultSectionName;
-            services.Configure<RecoveryMiddlewareOptions>(configuration.GetSection(sectionName));
+            services.AddOptions<RecoveryMiddlewareOptions>()
+                .Bind(configuration.GetSection(sectionName))
+                .Validate(opts => opts.Validate().Count == 0, "Recovery middleware configuration validation failed");
             return services;
         }
     }

@@ -8,6 +8,8 @@ namespace WorkflowForge.Benchmarks.Comparative.Implementations.WorkflowForge;
 public class Scenario6_ErrorHandling_WorkflowForge : IWorkflowScenario
 {
     private readonly ScenarioParameters _parameters;
+    private IWorkflowFoundry _foundry = null!;
+    private ErrorTestOperation _errorOp = null!;
 
     public string Name => "Error Handling";
     public string Description => "Handle exceptions with compensation";
@@ -19,29 +21,28 @@ public class Scenario6_ErrorHandling_WorkflowForge : IWorkflowScenario
 
     public Task SetupAsync()
     {
+        // Definition registration belongs in setup; the timed region covers execution only.
+        _foundry = global::WorkflowForge.WorkflowForge.CreateFoundry("ErrorHandling");
+        _errorOp = new ErrorTestOperation();
+        _foundry.WithOperation(_errorOp);
         return Task.CompletedTask;
     }
 
     public async Task<ScenarioResult> ExecuteAsync()
     {
-        using var foundry = global::WorkflowForge.WorkflowForge.CreateFoundry("ErrorHandling");
-
-        foundry.Properties["compensated"] = false;
-
-        var errorOp = new ErrorTestOperation();
-        foundry.WithOperation(errorOp);
+        _foundry.Properties["compensated"] = false;
 
         try
         {
-            await foundry.ForgeAsync();
+            await _foundry.ForgeAsync();
         }
         catch (InvalidOperationException)
         {
             // Perform compensation
-            await errorOp.RestoreAsync("error_context", foundry);
+            await _errorOp.RestoreAsync("error_context", _foundry);
         }
 
-        var compensated = foundry.Properties.TryGetValue("compensated", out var compensatedValue) && compensatedValue is bool compensatedFlag && compensatedFlag;
+        var compensated = _foundry.Properties.TryGetValue("compensated", out var compensatedValue) && compensatedValue is bool compensatedFlag && compensatedFlag;
 
         return new ScenarioResult
         {
@@ -52,7 +53,11 @@ public class Scenario6_ErrorHandling_WorkflowForge : IWorkflowScenario
         };
     }
 
-    public Task CleanupAsync() => Task.CompletedTask;
+    public Task CleanupAsync()
+    {
+        _foundry?.Dispose();
+        return Task.CompletedTask;
+    }
 
     private class ErrorTestOperation : WorkflowOperationBase
     {

@@ -20,18 +20,8 @@
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <WarningsAsErrors />
-    <WarningsNotAsErrors>CS1591</WarningsNotAsErrors>
     <PackageIcon>icon.png</PackageIcon>
     <!-- Version is centralized in src/Directory.Build.props -->
-    <PackageReleaseNotes><![CDATA[WorkflowForge.Extensions.Persistence.Recovery 2.2.0
-
-BREAKING
-- RecoveryCoordinator now requires a logger: RecoveryCoordinator(provider, logger, options?). ResumeAllAsync continues past snapshots it cannot resume, and the logger is the only record of them.
-
-Fixed
-- Documented that the foundryFactory MUST attach PersistenceMiddleware with the same provider. Resume replays from index 0; without that middleware every completed operation re-executes, repeating side effects.
-
-Full changelog: https://github.com/animatlabs/workflow-forge/blob/main/CHANGELOG.md#220---2026-09-15]]></PackageReleaseNotes>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../WorkflowForge.Extensions.Persistence/WorkflowForge.Extensions.Persistence.csproj" />

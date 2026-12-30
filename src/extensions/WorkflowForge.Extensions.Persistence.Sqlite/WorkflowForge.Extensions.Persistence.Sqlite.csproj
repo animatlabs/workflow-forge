@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <AssemblyName>WorkflowForge.Extensions.Persistence.Sqlite</AssemblyName>
+    <RootNamespace>WorkflowForge.Extensions.Persistence.Sqlite</RootNamespace>
+
+    <!-- Package Information -->
+    <PackageId>WorkflowForge.Extensions.Persistence.Sqlite</PackageId>
+    <Title>WorkflowForge SQLite Persistence Extension</Title>
+    <Description>SQLite persistence provider for WorkflowForge built on Microsoft.Data.Sqlite: durable snapshots, optimistic concurrency, schema migrations, and waiting-instance queries for a single database file.</Description>
+    <Authors>AnimatLabs</Authors>
+    <Company>AnimatLabs</Company>
+    <Product>WorkflowForge SQLite Persistence Extension</Product>
+    <PackageTags>workflowforge;workflow;persistence;sqlite;database;state;checkpoint;resume;dotnet;csharp</PackageTags>
+    <PackageProjectUrl>https://github.com/animatlabs/workflow-forge</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/animatlabs/workflow-forge</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <RepositoryBranch>main</RepositoryBranch>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
+
+    <!-- NuGet Package Settings -->
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+
+    <!-- Documentation (NuGet readme generated; see src/build/Packaging/NuGetReadme.targets) -->
+    <PackageIcon>icon.png</PackageIcon>
+    <!-- Version is centralized in src/Directory.Build.props -->
+
+    <!-- Microsoft.Data.Sqlite and its SQLitePCLRaw/native e_sqlite3 assets stay flowing NuGet
+         dependencies on purpose; see src/build/Packaging/README.md (no ILRepack). -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WarningsAsErrors />
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../WorkflowForge.Extensions.Persistence.Relational/WorkflowForge.Extensions.Persistence.Relational.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="SonarAnalyzer.CSharp">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../../icon.png" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+</Project>

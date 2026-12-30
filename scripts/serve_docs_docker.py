@@ -142,6 +142,14 @@ http {{
             file=sys.stderr,
         )
         return 1
+    finally:
+        # The conf is bind-mounted at container creation; once `docker run` exits the
+        # container is gone (--rm), so the delete=False temp file can be removed here.
+        try:
+            Path(conf_path).unlink(missing_ok=True)
+        except OSError:
+            # Best effort: a failed temp-file cleanup must not turn a successful serve into an error.
+            pass
     return 0
 
 

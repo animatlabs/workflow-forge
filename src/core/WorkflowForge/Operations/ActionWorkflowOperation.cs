@@ -50,7 +50,7 @@ namespace WorkflowForge.Operations
                 await _actionFunc(inputData, foundry, cancellationToken).ConfigureAwait(false);
                 return inputData; // Pass through the input unchanged
             }
-            catch (Exception ex) when (!(ex is OperationCanceledException))
+            catch (Exception ex) when (ex is not OperationCanceledException and not WorkflowPausedException)
             {
                 throw new WorkflowOperationException(
                     $"Action operation '{Name}' failed during execution.",
@@ -78,7 +78,7 @@ namespace WorkflowForge.Operations
             {
                 await _restoreFunc(outputData, foundry, cancellationToken).ConfigureAwait(false);
             }
-            catch (Exception ex) when (!(ex is OperationCanceledException))
+            catch (Exception ex) when (ex is not OperationCanceledException and not WorkflowPausedException)
             {
                 throw new WorkflowRestoreException(
                     $"Action operation '{Name}' failed during restoration.",
@@ -134,9 +134,15 @@ namespace WorkflowForge.Operations
                 await _actionFunc(inputData, foundry, cancellationToken).ConfigureAwait(false);
                 return inputData; // Pass through the input unchanged
             }
-            catch (Exception ex) when (!(ex is OperationCanceledException))
+            catch (Exception ex) when (ex is not OperationCanceledException and not WorkflowPausedException)
             {
-                throw new WorkflowOperationException($"Action operation '{Name}' failed during execution.", ex);
+                throw new WorkflowOperationException(
+                    $"Action operation '{Name}' failed during execution.",
+                    ex,
+                    foundry.ExecutionId,
+                    foundry.CurrentWorkflow?.Id,
+                    Name,
+                    Id);
             }
         }
 
@@ -156,9 +162,14 @@ namespace WorkflowForge.Operations
             {
                 await _restoreFunc(outputData, foundry, cancellationToken).ConfigureAwait(false);
             }
-            catch (Exception ex) when (!(ex is OperationCanceledException))
+            catch (Exception ex) when (ex is not OperationCanceledException and not WorkflowPausedException)
             {
-                throw new WorkflowRestoreException($"Action operation '{Name}' failed during restoration.", ex);
+                throw new WorkflowRestoreException(
+                    $"Action operation '{Name}' failed during restoration.",
+                    ex,
+                    foundry.ExecutionId,
+                    foundry.CurrentWorkflow?.Id,
+                    Name);
             }
         }
     }

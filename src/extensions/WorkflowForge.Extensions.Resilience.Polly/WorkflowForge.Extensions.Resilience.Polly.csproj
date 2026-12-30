@@ -5,7 +5,6 @@
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <WarningsNotAsErrors>CS1591</WarningsNotAsErrors>
     <AssemblyName>WorkflowForge.Extensions.Resilience.Polly</AssemblyName>
     <RootNamespace>WorkflowForge.Extensions.Resilience.Polly</RootNamespace>
     
@@ -34,18 +33,6 @@
     
     <!-- Documentation (NuGet readme generated; see src/build/Packaging/NuGetReadme.targets) -->
     <PackageIcon>icon.png</PackageIcon>
-    <PackageReleaseNotes><![CDATA[WorkflowForge.Extensions.Resilience.Polly 2.2.0
-
-BREAKING
-- Removed PollyMiddlewareOptions.RateLimiter, PollyRateLimiterSettings and PollyTimeoutSettings.UseOptimisticTimeout. Rate limiting was validated and cloned but never built into a pipeline; Polly v8 timeouts are always cooperative.
-- Bulkhead isolation and rate limiting have been struck from the package description; neither was implemented.
-- AddWorkflowForgePolly(configuration) now defaults to WorkflowForge:Extensions:Polly (PollyMiddlewareOptions.DefaultSectionName) instead of WorkflowForge:Polly, which bound nothing.
-
-Fixed
-- The netstandard2.0 asset declares its four BCL dependencies again (Microsoft.Bcl.TimeProvider, Microsoft.Bcl.AsyncInterfaces, System.ComponentModel.Annotations, System.Threading.Tasks.Extensions).
-- The pipeline is now composed from whichever of Retry, Timeout and CircuitBreaker is enabled, honouring BackoffType, UseJitter, SamplingDuration and MinimumThroughput. DefaultTags and EnableDetailedLogging are applied.
-
-Full changelog: https://github.com/animatlabs/workflow-forge/blob/main/CHANGELOG.md#220---2026-09-15]]></PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>

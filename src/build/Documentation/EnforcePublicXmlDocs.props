@@ -1,0 +1,8 @@
+<Project>
+  <!-- Shipped libraries: all compiler warnings fail the build (TreatWarningsAsErrors), which
+       subsumes missing XML documentation (CS1591). Tests, samples, and benchmarks are out of
+       scope (no GenerateDocumentationFile or IsTestProject). -->
+  <PropertyGroup Condition="'$(GenerateDocumentationFile)' == 'true' and '$(IsTestProject)' != 'true'">
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>

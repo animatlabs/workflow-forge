@@ -148,10 +148,50 @@ public class ConsoleLoggerShould
         try
         {
             Console.SetOut(sw);
-            // Invalid format that may cause FormatException - e.g. {0} with wrong number of args
-            logger.LogInformation("Message with {0} placeholder", "one", "extra");
+            // A positional placeholder with no matching argument makes string.Format throw
+            // FormatException; the logger must fall back to the original message.
+            logger.LogInformation("Value: {0} and {1}", 42);
             var output = sw.ToString();
-            Assert.Contains("Message", output);
+            Assert.Contains("Value: {0} and {1}", output);
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+        }
+    }
+
+
+    [Fact]
+    public void ConvertOnlyNamedPlaceholders_GivenMixedPositionalAndNamedTemplate()
+    {
+        var logger = new ConsoleLogger("Test");
+        using var sw = new StringWriter();
+        var originalOut = Console.Out;
+        try
+        {
+            Console.SetOut(sw);
+            logger.LogInformation("Retry {0} for {OperationName}", "first", "OperationA");
+            var output = sw.ToString();
+            Assert.Contains("Retry first for OperationA", output);
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+        }
+    }
+
+    [Fact]
+    public void PreserveEscapedBraces_GivenStructuredTemplate()
+    {
+        var logger = new ConsoleLogger("Test");
+        using var sw = new StringWriter();
+        var originalOut = Console.Out;
+        try
+        {
+            Console.SetOut(sw);
+            logger.LogInformation("Literal {{braces}} for {Name}", "Alice");
+            var output = sw.ToString();
+            Assert.Contains("Literal {braces} for Alice", output);
         }
         finally
         {

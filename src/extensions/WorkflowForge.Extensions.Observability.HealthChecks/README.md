@@ -45,11 +45,15 @@ foreach (var (name, result) in results)
 
 The `HealthCheckService` registers three built-in checks when `registerBuiltInHealthChecks` is true (the default):
 
-| Check | Description |
-|-------|-------------|
-| `MemoryHealthCheck` | Monitors process memory usage |
-| `GarbageCollectorHealthCheck` | Monitors GC pressure and collection counts |
-| `ThreadPoolHealthCheck` | Monitors thread pool availability |
+| Check | Description | Default thresholds |
+|-------|-------------|--------------------|
+| `MemoryHealthCheck` | Monitors process memory usage | Degraded above 500 MB working set, Unhealthy above 1,000 MB |
+| `GarbageCollectorHealthCheck` | Monitors GC pressure and collection counts | Degraded when lifetime Gen2/Gen0 ratio exceeds 5% |
+| `ThreadPoolHealthCheck` | Monitors thread pool availability | Degraded above 75% busy worker threads, Unhealthy above 90% |
+
+Thresholds are fixed in 2.3.0 and not configurable. They are absolute values, not
+percentages of any container or machine limit, so size your hosts (or replace the
+built-in checks with your own `IHealthCheck`) accordingly.
 
 ## Custom health check
 
@@ -100,6 +104,18 @@ if (result?.Status == HealthStatus.Unhealthy)
 [Health checks configuration](https://animatlabs.com/workflow-forge/core/configuration/)
 
 You can surface results over ASP.NET Core `/health`, Application Insights, Prometheus, or your own dashboards.
+
+## Shared observability settings
+
+```csharp
+using WorkflowForge.Extensions.Observability.Performance.Configurations;
+
+var settings = new ObservabilitySettings { EnableHealthChecks = true };
+var healthService = foundry.CreateHealthCheckServiceFromSettings(
+    settings,
+    checkInterval: TimeSpan.FromSeconds(30));
+```
+
 
 ## Links
 

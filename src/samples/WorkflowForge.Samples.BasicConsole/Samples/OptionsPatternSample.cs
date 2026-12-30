@@ -56,7 +56,7 @@ public class OptionsPatternSample : ISample
         var workflowSettings = workflowOptions.Value;
 
         Console.WriteLine($"[IOptions] MaxConcurrentWorkflows: {workflowSettings.MaxConcurrentWorkflows}");
-        Console.WriteLine($"[IOptions] MaxConcurrentWorkflows: {workflowSettings.MaxConcurrentWorkflows}");
+        Console.WriteLine($"[IOptions] ContinueOnError: {workflowSettings.ContinueOnError}");
 
         // Method 2: IOptionsSnapshot<T> - For scoped scenarios with reload support
         var pollySnapshot = serviceProvider.GetService<IOptionsSnapshot<PollyMiddlewareOptions>>();
@@ -142,7 +142,7 @@ public class ConfigurationAwareOperation : WorkflowOperationBase
             workflowSettingsObj is WorkflowForgeOptions workflowSettings)
         {
             Console.WriteLine($"   [CONFIG] MaxConcurrentWorkflows: {workflowSettings.MaxConcurrentWorkflows}");
-            Console.WriteLine($"   [CONFIG] MaxConcurrentWorkflows: {workflowSettings.MaxConcurrentWorkflows}");
+            Console.WriteLine($"   [CONFIG] EnableOutputChaining: {workflowSettings.EnableOutputChaining}");
         }
 
         if (foundry.Properties.TryGetValue("polly_settings", out var pollySettingsObj) &&

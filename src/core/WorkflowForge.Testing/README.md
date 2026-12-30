@@ -97,7 +97,7 @@ public void Cleanup() => _foundry.Reset();
 | `Options` | `WorkflowForgeOptions` |
 | `ServiceProvider` | `IServiceProvider?` |
 | `Operations` | Operations queued on the fake |
-| `Middlewares` | Middleware list |
+| `Middlewares` | Middleware list (executed around every operation during `ForgeAsync`, matching production semantics) |
 | `ExecutedOperations` | What ran during `ForgeAsync` |
 | `ForgeAsync()` | Runs operations in order |
 | `Reset()` | Clears state between tests |

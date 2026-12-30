@@ -135,37 +135,39 @@ public class DelegateWorkflowOperationEnhancedShould
     }
 
     [Fact]
-    public async Task ReturnNull_GivenFromAction()
+    public async Task ReturnInput_GivenFromAction()
     {
-        var executed = false;
+        // FromAction passes its input through unchanged so the operation can sit
+        // mid-chain without breaking output chaining (F015).
+        object? received = null;
         var operation = DelegateWorkflowOperation.FromAction("Test", input =>
         {
-            executed = true;
-            Assert.Equal("input", input);
+            received = input;
         });
 
         var foundry = new Mock<IWorkflowFoundry>().Object;
         var result = await operation.ForgeAsync("input", foundry);
 
-        Assert.True(executed);
-        Assert.Null(result);
+        Assert.Equal("input", received);
+        Assert.Equal("input", result);
     }
 
     [Fact]
-    public async Task ReturnNull_GivenFromAsyncAction()
+    public async Task ReturnInput_GivenFromAsyncAction()
     {
-        var executed = false;
+        // FromAsyncAction passes its input through unchanged (F015).
+        object? received = null;
         var operation = DelegateWorkflowOperation.FromAsyncAction("Test", async input =>
         {
             await Task.Yield();
-            executed = true;
+            received = input;
         });
 
         var foundry = new Mock<IWorkflowFoundry>().Object;
         var result = await operation.ForgeAsync("input", foundry);
 
-        Assert.True(executed);
-        Assert.Null(result);
+        Assert.Equal("input", received);
+        Assert.Equal("input", result);
     }
 
     #endregion Factory Methods - FromSync, FromAsync, FromAction, FromAsyncAction

@@ -38,7 +38,7 @@ public static class Program
         ["11"] = new WorkflowEventsSample(),
         ["12"] = new MiddlewareSample(),
 
-        // Extension Samples (13-18 + 23-24)
+        // Extension & Instances Samples (13-18, 21-25, 38-40)
         ["13"] = new SerilogIntegrationSample(),
         ["14"] = new PollyResilienceSample(),
         ["15"] = new OpenTelemetryObservabilitySample(),
@@ -64,6 +64,11 @@ public static class Program
         ["35"] = new OpenTelemetryAutoInstrumentationSample(),
         ["36"] = new AuditDetailLevelsSample(),
         ["37"] = new PersistenceTriggersSample(),
+        ["38"] = new InstanceSignalSample(),
+        ["39"] = new InstanceRestartSample(),
+        ["40"] = new InstanceSqliteConcurrentSample(),
+        ["41"] = new InstanceEventKeyFanoutSample(),
+        ["42"] = new InstanceSignalDeliverySample(),
 
         // Advanced Samples (19-20)
         ["19"] = new ComprehensiveIntegrationSample(),
@@ -231,6 +236,15 @@ public static class Program
             Console.WriteLine("  31. Foundry Reuse            - Reuse foundry across workflows");
             Console.WriteLine("  32. Output Chaining          - Operation output to next input");
             Console.WriteLine("  33. Service Provider Access  - Resolve services inside operations");
+            Console.WriteLine("  34. Workflow Timeout         - Workflow-level timeout middleware");
+            Console.WriteLine("  35. OTel Auto-Instrumentation - OpenTelemetry auto instrumentation");
+            Console.WriteLine("  36. Audit Detail Levels      - Audit verbosity options");
+            Console.WriteLine("  37. Persistence Triggers     - Save checkpoints on triggers");
+            Console.WriteLine("  38. Instance Signals         - Pause, approve, ship");
+            Console.WriteLine("  39. Instance Restart         - Durable resume from a SQLite file");
+            Console.WriteLine("  40. Instance SQLite Concurrency - Parallel approve signals");
+            Console.WriteLine("  41. Instance Event-Key Fan-out - Publish keyed signals to all matching waiters");
+            Console.WriteLine("  42. Instance Signal Delivery - Direct and Channel ingress with keyed publishes");
             Console.WriteLine();
             Console.WriteLine("ADVANCED:");
             Console.WriteLine("  19. Comprehensive Demo      - Full-featured example");
@@ -280,7 +294,7 @@ public static class Program
                     else
                     {
                         Console.WriteLine($"Invalid choice: {input}");
-                        Console.WriteLine("Please enter a number (1-33), A for all, B for basic, or Q to quit.");
+                        Console.WriteLine("Please enter a sample number (1-42), A for all, B for basic, or Q to quit.");
                     }
                     break;
             }
@@ -307,13 +321,25 @@ public static class Program
         Console.WriteLine("Running ALL samples...");
         Console.WriteLine("======================");
 
+        var failures = 0;
         foreach (var kvp in Samples)
         {
-            await RunSample(kvp.Key, kvp.Value);
+            if (!await RunSample(kvp.Key, kvp.Value))
+            {
+                failures++;
+            }
+
             Console.WriteLine();
         }
 
-        Console.WriteLine("All samples completed successfully.");
+        if (failures == 0)
+        {
+            Console.WriteLine("All samples completed successfully.");
+        }
+        else
+        {
+            Console.WriteLine($"{failures} sample(s) failed. See errors above.");
+        }
         Console.WriteLine();
         if (Environment.UserInteractive && !Console.IsInputRedirected)
         {
@@ -354,7 +380,7 @@ public static class Program
         PrintHeader();
     }
 
-    private static async Task RunSample(string number, ISample sample)
+    private static async Task<bool> RunSample(string number, ISample sample)
     {
         var sampleName = sample.GetType().Name.Replace("Sample", "");
 
@@ -366,6 +392,7 @@ public static class Program
         {
             await sample.RunAsync();
             Console.WriteLine($"[SUCCESS] Sample {number} completed successfully.");
+            return true;
         }
         catch (Exception ex)
         {
@@ -374,6 +401,8 @@ public static class Program
             {
                 Console.WriteLine($"        Inner Exception: {ex.InnerException.Message}");
             }
+
+            return false;
         }
     }
 }

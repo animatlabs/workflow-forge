@@ -11,6 +11,7 @@ public class Scenario7_CreationOverhead_Elsa : IWorkflowScenario
 {
     private readonly ScenarioParameters _parameters;
     private ServiceProvider? _serviceProvider;
+    private IWorkflowBuilderFactory? _builderFactory;
 
     public string Name => "Creation Overhead";
     public string Description => "Measure workflow definition creation time";
@@ -27,18 +28,20 @@ public class Scenario7_CreationOverhead_Elsa : IWorkflowScenario
         services.AddElsa();
         _serviceProvider = services.BuildServiceProvider();
         _ = _serviceProvider.GetRequiredService<IWorkflowRunner>();
+        _builderFactory = _serviceProvider.GetRequiredService<IWorkflowBuilderFactory>();
         return Task.CompletedTask;
     }
 
     public async Task<ScenarioResult> ExecuteAsync()
     {
-        // Just create the workflow definition, don't execute it.
-        var workflow = new CreationWorkflow();
-        await Task.CompletedTask;
+        // Materialize the definition through Elsa's builder so the 10-activity graph is built,
+        // matching the WorkflowCore and WorkflowForge arms instead of timing an empty constructor.
+        var builder = _builderFactory!.CreateBuilder();
+        await builder.BuildWorkflowAsync(new CreationWorkflow());
 
         return new ScenarioResult
         {
-            Success = workflow != null,
+            Success = true,
             OperationsExecuted = 0,
             OutputData = "Workflow created with 10 activities",
             Metadata = { ["FrameworkName"] = "Elsa" }

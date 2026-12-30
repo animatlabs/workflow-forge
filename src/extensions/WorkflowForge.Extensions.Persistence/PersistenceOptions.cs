@@ -67,6 +67,12 @@ namespace WorkflowForge.Extensions.Persistence
         public string? WorkflowKey { get; set; }
 
         /// <summary>
+        /// When <c>true</c> (default), the final checkpoint is deleted after the workflow completes successfully.
+        /// When <c>false</c>, the last snapshot remains so orchestrators (e.g. Instances) can read terminal state.
+        /// </summary>
+        public bool DeleteSnapshotOnWorkflowComplete { get; set; } = true;
+
+        /// <summary>
         /// Validates the configuration settings and returns any validation errors.
         /// </summary>
         /// <returns>A list of validation error messages, empty if valid.</returns>
@@ -88,7 +94,8 @@ namespace WorkflowForge.Extensions.Persistence
                 PersistOnWorkflowComplete = PersistOnWorkflowComplete,
                 PersistOnFailure = PersistOnFailure,
                 InstanceId = InstanceId,
-                WorkflowKey = WorkflowKey
+                WorkflowKey = WorkflowKey,
+                DeleteSnapshotOnWorkflowComplete = DeleteSnapshotOnWorkflowComplete
             };
         }
     }

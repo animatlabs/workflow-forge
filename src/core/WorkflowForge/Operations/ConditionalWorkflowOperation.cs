@@ -1,7 +1,9 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using WorkflowForge.Abstractions;
+using WorkflowForge.Exceptions;
 
 namespace WorkflowForge.Operations
 {
@@ -14,8 +16,10 @@ namespace WorkflowForge.Operations
         private readonly Func<object?, IWorkflowFoundry, CancellationToken, Task<bool>> _condition;
         private readonly IWorkflowOperation _trueOperation;
         private readonly IWorkflowOperation? _falseOperation;
+        // Keyed by the foundry instance (weakly): a shared instance forged on many foundries must
+        // not accumulate per-run entries forever — each entry dies with its foundry.
+        private ConditionalWeakTable<IWorkflowFoundry, object> _conditionResultsByFoundry = new();
         private volatile bool _disposed;
-        private volatile bool _lastConditionResult;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="ConditionalWorkflowOperation"/> class.
@@ -106,19 +110,35 @@ namespace WorkflowForge.Operations
             if (foundry == null)
                 throw new ArgumentNullException(nameof(foundry));
 
-            // Evaluate condition with input data
-            _lastConditionResult = await _condition(inputData, foundry, cancellationToken).ConfigureAwait(false);
-
-            if (_lastConditionResult)
+            try
             {
-                return await _trueOperation.ForgeAsync(inputData, foundry, cancellationToken).ConfigureAwait(false);
-            }
-            else if (_falseOperation != null)
-            {
-                return await _falseOperation.ForgeAsync(inputData, foundry, cancellationToken).ConfigureAwait(false);
-            }
+                // Evaluate condition with input data. The branch decision is captured per foundry,
+                // so a shared instance forged on several foundries restores the branch each run took.
+                var conditionResult = await _condition(inputData, foundry, cancellationToken).ConfigureAwait(false);
+                _conditionResultsByFoundry.Remove(foundry);
+                _conditionResultsByFoundry.Add(foundry, conditionResult);
 
-            return null; // No false operation, return null
+                if (conditionResult)
+                {
+                    return await _trueOperation.ForgeAsync(inputData, foundry, cancellationToken).ConfigureAwait(false);
+                }
+                else if (_falseOperation != null)
+                {
+                    return await _falseOperation.ForgeAsync(inputData, foundry, cancellationToken).ConfigureAwait(false);
+                }
+
+                return null; // No false operation, return null
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException and not WorkflowPausedException)
+            {
+                throw new WorkflowOperationException(
+                    $"Conditional operation '{Name}' failed during execution.",
+                    ex,
+                    foundry.ExecutionId,
+                    foundry.CurrentWorkflow?.Id,
+                    Name,
+                    Id);
+            }
         }
 
         /// <inheritdoc />
@@ -129,8 +149,10 @@ namespace WorkflowForge.Operations
             if (foundry == null)
                 throw new ArgumentNullException(nameof(foundry));
 
-            // Restore based on the last condition result
-            if (_lastConditionResult)
+            // Restore the branch this execution actually forged. When the foundry never forged
+            // this operation (e.g. restore without a prior forge), no decision is recorded and
+            // the false branch is the safe default.
+            if (_conditionResultsByFoundry.TryGetValue(foundry, out var storedResult) && storedResult is bool conditionResult && conditionResult)
             {
                 await _trueOperation.RestoreAsync(outputData, foundry, cancellationToken).ConfigureAwait(false);
             }
@@ -167,6 +189,8 @@ namespace WorkflowForge.Operations
                     // Intentionally swallowed: disposal exceptions must not propagate
                     // to prevent cascading failures during cleanup.
                 }
+
+                _conditionResultsByFoundry = new ConditionalWeakTable<IWorkflowFoundry, object>();
             }
 
             _disposed = true;
@@ -208,7 +232,12 @@ namespace WorkflowForge.Operations
             return new ConditionalWorkflowOperation(
                 async (inputData, foundry, cancellationToken) =>
                 {
-                    var typedInput = (T)inputData!;
+                    if (inputData is not T typedInput)
+                    {
+                        throw new WorkflowOperationException(
+                            $"Conditional operation '{name ?? "ConditionalOperation"}' expects input of type {typeof(T).Name} but received {inputData?.GetType().Name ?? "null"}.");
+                    }
+
                     return await condition(typedInput, foundry, cancellationToken).ConfigureAwait(false);
                 },
                 trueOperation,
