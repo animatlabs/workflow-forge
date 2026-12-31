@@ -176,15 +176,15 @@ var foundry = WorkflowForge.CreateFoundry("MyWorkflow", options: options);
 
 ## Performance
 
-12 scenarios (10 iterations per job each) vs Workflow Core and Elsa: **2–583×** execution, **1–533×** allocation, up to **584×** (.NET 10.0 state transitions vs Elsa), **~15.9×** at 16 concurrent workflows.
+12 scenarios (10 iterations per job each) vs Workflow Core and Elsa: **1–785×** execution, **1–1633×** allocation, up to **665×** (.NET 10.0 state transitions vs Elsa), **~15.9×** at 16 concurrent workflows.
 
 | Scenario | WorkflowForge | Workflow Core | Elsa | Advantage |
 |----------|---------------|---------------|------|-----------|
-| Sequential (10 ops) | 127μs | 5661μs | 18257μs | 45-144x |
-| State Transitions (25) | 59.7μs | 13798μs | 33184μs | 231–556× |
-| Concurrent (8 workers) | 284μs | 39289μs | 110279μs | 138-388x |
+| Sequential (10 ops) | 128μs | 4018μs | 22635μs | 31-177x |
+| State Transitions (25) | 50.0μs | 9053μs | 39287μs | 181–786× |
+| Concurrent (8 workers) | 271μs | 29930μs | 113069μs | 110-417x |
 
-*Benchmark data from .NET 8.0; up to 584× on .NET 10.0 (state transitions vs Elsa).* [All scenarios](https://animatlabs.com/workflow-forge/performance/performance/).
+*Benchmark data from .NET 8.0; up to 665× on .NET 10.0 (state transitions vs Elsa).* [All scenarios](https://animatlabs.com/workflow-forge/performance/performance/).
 
 ## Documentation
 

@@ -51,8 +51,8 @@ WorkflowForge is a **zero-dependency workflow orchestration framework** for .NET
 
 ### Key Features
 
-- **2-583x** faster than those libraries on the scenarios we measured (runtime and scenario matter).
-- **About 1-533x** less memory in the same runs, case by case.
+- **1-785x** faster than those libraries on the scenarios we measured (runtime and scenario matter).
+- **About 1-1633x** less memory in the same runs, case by case.
 - **Zero package dependencies** on the core assembly; extensions are optional NuGet add-ons.
 - **Compensation hooks** on every operation (saga-style rollback when you implement `RestoreAsync`).
 - **Sixteen packages** total: one core, fourteen extensions (including **Instances**), plus `WorkflowForge.Testing`. `Resilience.Polly` and `Logging.Serilog` isolate their third-party library with ILRepack.
@@ -197,15 +197,15 @@ Based on BenchmarkDotNet testing (12 scenarios, 10 iterations per job) against W
 {% if site.url %}
 <div class="perf-stats">
   <div class="perf-stat">
-    <div class="perf-stat-value">584x</div>
+    <div class="perf-stat-value">665x</div>
     <div class="perf-stat-label">Faster (State Transitions)</div>
   </div>
   <div class="perf-stat">
-    <div class="perf-stat-value">533x</div>
+    <div class="perf-stat-value">1633x</div>
     <div class="perf-stat-label">Less Memory</div>
   </div>
   <div class="perf-stat">
-    <div class="perf-stat-value">17.9μs</div>
+    <div class="perf-stat-value">24.4μs</div>
     <div class="perf-stat-label">Min Execution</div>
   </div>
   <div class="perf-stat">
@@ -219,12 +219,12 @@ Based on BenchmarkDotNet testing (12 scenarios, 10 iterations per job) against W
 
 | Runtime | Scenario | vs WorkflowCore | vs Elsa | Memory Advantage |
 |---------|----------|-----------------|---------|------------------|
-| .NET 10.0 | **State Transitions** | 289x faster | 584x faster | 44-250x less |
-| .NET 8.0 | **State Transitions** | 231x faster | 556x faster | 45-252x less |
-| .NET FX 4.8 | **State Transitions** | 272x faster | N/A† | 54x less |
-| .NET 10.0 | **Concurrent (8 wf)** | 183x faster | 382x faster | 20-123x less |
-| .NET 8.0 | **Concurrent (8 wf)** | 138x faster | 387x faster | 20-124x less |
-| .NET FX 4.8 | **Concurrent (8 wf)** | 267x faster | N/A† | 14x less |
+| .NET 10.0 | **State Transitions** | 191x faster | 665x faster | 52-437x less |
+| .NET 8.0 | **State Transitions** | 181x faster | 786x faster | 54-440x less |
+| .NET FX 4.8 | **State Transitions** | 129x faster | N/A† | N/A less |
+| .NET 10.0 | **Concurrent (8 wf)** | 109x faster | 361x faster | 14-122x less |
+| .NET 8.0 | **Concurrent (8 wf)** | 110x faster | 416x faster | 14-123x less |
+| .NET FX 4.8 | **Concurrent (8 wf)** | 156x faster | N/A† | 11x less |
 
 † Elsa does not support .NET Framework 4.8. See [Competitive Analysis](performance/competitive-analysis.md) for all 12 scenarios.
 
@@ -235,24 +235,24 @@ Based on BenchmarkDotNet testing (12 scenarios, 10 iterations per job) against W
   <div class="perf-vchart-container">
     <div class="perf-vchart-group">
       <div class="perf-vchart-bars">
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">59.3μs</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">17.1ms</div><div class="perf-vchart-fill wc" style="height: 91%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">34.6ms</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">57.9μs</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">11.0ms</div><div class="perf-vchart-fill wc" style="height: 84%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">38.5ms</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
       </div>
       <div class="perf-vchart-group-label">.NET 10.0</div>
     </div>    <div class="perf-vchart-divider"></div>
     <div class="perf-vchart-group">
       <div class="perf-vchart-bars">
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">59.7μs</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">13.8ms</div><div class="perf-vchart-fill wc" style="height: 88%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">33.2ms</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">50.0μs</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">9.1ms</div><div class="perf-vchart-fill wc" style="height: 81%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">39.3ms</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
       </div>
       <div class="perf-vchart-group-label">.NET 8.0</div>
     </div>    <div class="perf-vchart-divider"></div>
     <div class="perf-vchart-group">
       <div class="perf-vchart-bars">
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">55.9μs</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">15.2ms</div><div class="perf-vchart-fill wc" style="height: 100%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">65.5μs</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">8.4ms</div><div class="perf-vchart-fill wc" style="height: 100%;"></div></div>
       </div>
       <div class="perf-vchart-group-label">.NET FX 4.8</div>
     </div>

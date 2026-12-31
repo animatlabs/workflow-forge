@@ -5,17 +5,17 @@ description: Detailed benchmark comparison of WorkflowForge vs Workflow Core and
 
 # WorkflowForge Competitive Benchmark Analysis
 
-**Version**: 2.2.0  
-**Analysis Date**: September 2026  
+**Version**: 2.3.0  
+**Analysis Date**: December 2026  
 **Frameworks Tested**:
-- WorkflowForge 2.2.0
+- WorkflowForge 2.3.0
 - Workflow Core
 - Elsa Workflows
 
 **Test System**: Windows 11 (25H2), Intel 11th Gen i7-1185G7, .NET SDK 10.0.103  
 **Runtimes**: .NET 10.0.3, .NET 8.0.24, .NET Framework 4.8.1  
 **BenchmarkDotNet**: v0.15.8 (10 iterations per job)  
-**Benchmark Run**: September 15, 2026
+**Benchmark Run**: December 30, 2026
 
 ## Table of Contents
 
@@ -43,12 +43,12 @@ description: Detailed benchmark comparison of WorkflowForge vs Workflow Core and
 
 ## Executive Summary
 
-Across twelve benchmark scenarios on .NET 10.0, .NET 8.0, and .NET Framework 4.8 (10 iterations per job), WorkflowForge measured **2–583x faster execution** and **1–533x less allocation** than Workflow Core and Elsa for the same scripted logic.
+Across twelve benchmark scenarios on .NET 10.0, .NET 8.0, and .NET Framework 4.8 (10 iterations per job), WorkflowForge measured **1–785x faster execution** and **1–1633x less allocation** than Workflow Core and Elsa for the same scripted logic.
 
 | Metric | Value |
 |--------|-------|
 | **Max Speed Advantage** | 583x faster (State Transitions 25 transitions, .NET 10.0) |
-| **Max Memory Advantage** | 533x less allocation (Parallel 16 ops, .NET 10.0) |
+| **Max Memory Advantage** | 1633x less allocation (Parallel 16 ops, .NET 10.0) |
 | **Min Execution Time** | 17.9μs (Creation Overhead, .NET 10.0) |
 | **Min Memory Footprint** | 4.21KB |
 
@@ -88,15 +88,15 @@ Across twelve benchmark scenarios on .NET 10.0, .NET 8.0, and .NET Framework 4.8
 
 | Runtime | Scenario | WorkflowForge | Workflow Core | Elsa | WF Advantage |
 |---------|----------|---------------|---------------|------|--------------|
-| .NET 10.0 | State Transitions (25) | 59.3μs | 17133μs | 34627μs | 289-584x |
-| .NET 8.0 | State Transitions (25) | 59.7μs | 13798μs | 33184μs | 231-556x |
-| .NET FX 4.8 | State Transitions (25) | 55.9μs | 15166μs | N/A† | 272x |
-| .NET 10.0 | Concurrent (8 wf) | 260μs | 47648μs | 99384μs | 183-383x |
-| .NET 8.0 | Concurrent (8 wf) | 284μs | 39289μs | 110279μs | 138-388x |
-| .NET FX 4.8 | Concurrent (8 wf) | 141μs | 37556μs | N/A† | 267x |
-| .NET 10.0 | Sequential (10 ops) | 119μs | 7074μs | 22028μs | 60-186x |
-| .NET 8.0 | Sequential (10 ops) | 127μs | 5661μs | 18257μs | 45-144x |
-| .NET FX 4.8 | Sequential (10 ops) | 110μs | 5896μs | N/A† | 54x |
+| .NET 10.0 | State Transitions (25) | 57.9μs | 11032μs | 38516μs | 191-665x |
+| .NET 8.0 | State Transitions (25) | 50.0μs | 9053μs | 39287μs | 181-786x |
+| .NET FX 4.8 | State Transitions (25) | 65.5μs | 8424μs | N/A† | 129x |
+| .NET 10.0 | Concurrent (8 wf) | 284μs | 31234μs | 102780μs | 110-361x |
+| .NET 8.0 | Concurrent (8 wf) | 271μs | 29930μs | 113069μs | 110-417x |
+| .NET FX 4.8 | Concurrent (8 wf) | 154μs | 23959μs | N/A† | 156x |
+| .NET 10.0 | Sequential (10 ops) | 115μs | 6177μs | 26550μs | 54-231x |
+| .NET 8.0 | Sequential (10 ops) | 128μs | 4018μs | 22635μs | 31-177x |
+| .NET FX 4.8 | Sequential (10 ops) | 116μs | 3460μs | N/A† | 30x |
 
 {% if site.url %}
 <!-- State Transitions Execution Time across all runtimes -->
@@ -106,24 +106,24 @@ Across twelve benchmark scenarios on .NET 10.0, .NET 8.0, and .NET Framework 4.8
   <div class="perf-vchart-container">
     <div class="perf-vchart-group">
       <div class="perf-vchart-bars">
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">59.3μs</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">17.1ms</div><div class="perf-vchart-fill wc" style="height: 91%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">34.6ms</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">57.9μs</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">11.0ms</div><div class="perf-vchart-fill wc" style="height: 84%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">38.5ms</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
       </div>
       <div class="perf-vchart-group-label">.NET 10.0</div>
     </div>    <div class="perf-vchart-divider"></div>
     <div class="perf-vchart-group">
       <div class="perf-vchart-bars">
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">59.7μs</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">13.8ms</div><div class="perf-vchart-fill wc" style="height: 88%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">33.2ms</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">50.0μs</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">9.1ms</div><div class="perf-vchart-fill wc" style="height: 81%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">39.3ms</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
       </div>
       <div class="perf-vchart-group-label">.NET 8.0</div>
     </div>    <div class="perf-vchart-divider"></div>
     <div class="perf-vchart-group">
       <div class="perf-vchart-bars">
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">55.9μs</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">15.2ms</div><div class="perf-vchart-fill wc" style="height: 100%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">65.5μs</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">8.4ms</div><div class="perf-vchart-fill wc" style="height: 100%;"></div></div>
       </div>
       <div class="perf-vchart-group-label">.NET FX 4.8</div>
     </div>
@@ -139,39 +139,37 @@ Across twelve benchmark scenarios on .NET 10.0, .NET 8.0, and .NET Framework 4.8
 
 | Runtime | Scenario | WorkflowForge | Workflow Core | Elsa | WF Advantage |
 |---------|----------|---------------|---------------|------|--------------|
-| .NET 10.0 | Concurrent (8 wf) | 158.66KB | 3.04MB | 19.07MB | 20-123x |
-| .NET 8.0 | Concurrent (8 wf) | 158.55KB | 3.10MB | 19.18MB | 20-124x |
-| .NET FX 4.8 | Concurrent (8 wf) | 272KB | 3.66MB | N/A† | 14x |
-| .NET 10.0 | Parallel (16 ops) | 8.75KB | 120.43KB | 4.56MB | 14-533x |
-| .NET 8.0 | Parallel (16 ops) | 9.00KB | 122.84KB | 4.67MB | 14-531x |
+| .NET 10.0 | Concurrent (8 wf) | 159.73KB | 2.13MB | 19.00MB | 14-122x |
+| .NET 8.0 | Concurrent (8 wf) | 159.61KB | 2.20MB | 19.11MB | 14-123x |
+| .NET FX 4.8 | Concurrent (8 wf) | 264KB | 2.73MB | N/A† | 11x |
+| .NET 10.0 | Parallel (16 ops) | 2.91KB | 114.15KB | 4.65MB | 39-1633x |
+| .NET 8.0 | Parallel (16 ops) | 3.14KB | 115.88KB | 4.76MB | 37-1553x |
 
 <!-- Concurrent Memory Allocation across all runtimes -->
 <div class="perf-vchart">
   <div class="perf-vchart-title">Memory Allocation - Concurrent Execution (8 Workflows)</div>
-  <div class="perf-vchart-subtitle">Concurrent run: WorkflowForge ~155KB reported vs ~3.2MB / ~19.6MB in this harness</div>
+  <div class="perf-vchart-subtitle">Concurrent run: WorkflowForge 159.73KB reported vs 2.13MB / 19.00MB in this harness</div>
   <div class="perf-vchart-container">
     <div class="perf-vchart-group">
       <div class="perf-vchart-bars">
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">155KB</div><div class="perf-vchart-fill wf" style="height: 18%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">3.2MB</div><div class="perf-vchart-fill wc" style="height: 47%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">19.6MB</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">159.73KB</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">2.13MB</div><div class="perf-vchart-fill wc" style="height: 61%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">19.00MB</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
       </div>
       <div class="perf-vchart-group-label">.NET 10.0</div>
-    </div>
-    <div class="perf-vchart-divider"></div>
+    </div>    <div class="perf-vchart-divider"></div>
     <div class="perf-vchart-group">
       <div class="perf-vchart-bars">
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">155KB</div><div class="perf-vchart-fill wf" style="height: 18%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">3.2MB</div><div class="perf-vchart-fill wc" style="height: 47%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">19.6MB</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">159.61KB</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">2.20MB</div><div class="perf-vchart-fill wc" style="height: 62%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">19.11MB</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
       </div>
       <div class="perf-vchart-group-label">.NET 8.0</div>
-    </div>
-    <div class="perf-vchart-divider"></div>
+    </div>    <div class="perf-vchart-divider"></div>
     <div class="perf-vchart-group">
       <div class="perf-vchart-bars">
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">272KB</div><div class="perf-vchart-fill wf" style="height: 28%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">3.8MB</div><div class="perf-vchart-fill wc" style="height: 75%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">264KB</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">2.73MB</div><div class="perf-vchart-fill wc" style="height: 100%;"></div></div>
       </div>
       <div class="perf-vchart-group-label">.NET FX 4.8</div>
     </div>
@@ -203,72 +201,65 @@ Measured WorkflowForge gap **widens as the scripted workload grows** in these sw
   <div class="perf-vchart-container">
     <div class="perf-vchart-group">
       <div class="perf-vchart-bars">
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">101μs</div><div class="perf-vchart-fill wf" style="height: 5%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">1.0ms</div><div class="perf-vchart-fill wc" style="height: 54%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">8.7ms</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">108μs</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">1.0ms</div><div class="perf-vchart-fill wc" style="height: 56%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">10.9ms</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
       </div>
       <div class="perf-vchart-group-label">Seq 1 op</div>
-    </div>
-    <div class="perf-vchart-divider"></div>
+    </div>    <div class="perf-vchart-divider"></div>
     <div class="perf-vchart-group">
       <div class="perf-vchart-bars">
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">301μs</div><div class="perf-vchart-fill wf" style="height: 5%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">29.1ms</div><div class="perf-vchart-fill wc" style="height: 87%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">61.9ms</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">323μs</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">17.3ms</div><div class="perf-vchart-fill wc" style="height: 79%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">63.9ms</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
       </div>
       <div class="perf-vchart-group-label">Seq 50 ops</div>
-    </div>
-    <div class="perf-vchart-divider"></div>
+    </div>    <div class="perf-vchart-divider"></div>
     <div class="perf-vchart-group">
       <div class="perf-vchart-bars">
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">121μs</div><div class="perf-vchart-fill wf" style="height: 5%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">5.6ms</div><div class="perf-vchart-fill wc" style="height: 75%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">21.5ms</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">119μs</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">3.9ms</div><div class="perf-vchart-fill wc" style="height: 73%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">20.0ms</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
       </div>
       <div class="perf-vchart-group-label">Loop 10</div>
-    </div>
-    <div class="perf-vchart-divider"></div>
+    </div>    <div class="perf-vchart-divider"></div>
     <div class="perf-vchart-group">
       <div class="perf-vchart-bars">
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">480μs</div><div class="perf-vchart-fill wf" style="height: 5%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">57.0ms</div><div class="perf-vchart-fill wc" style="height: 87%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">120.8ms</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">457μs</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">41.3ms</div><div class="perf-vchart-fill wc" style="height: 84%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">121.5ms</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
       </div>
       <div class="perf-vchart-group-label">Loop 100</div>
-    </div>
-    <div class="perf-vchart-divider"></div>
+    </div>    <div class="perf-vchart-divider"></div>
     <div class="perf-vchart-group">
       <div class="perf-vchart-bars">
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">140μs</div><div class="perf-vchart-fill wf" style="height: 5%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">5.3ms</div><div class="perf-vchart-fill wc" style="height: 75%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">18.9ms</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">168μs</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">3.8ms</div><div class="perf-vchart-fill wc" style="height: 70%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">20.9ms</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
       </div>
       <div class="perf-vchart-group-label">Conc 1 wf</div>
-    </div>
-    <div class="perf-vchart-divider"></div>
+    </div>    <div class="perf-vchart-divider"></div>
     <div class="perf-vchart-group">
       <div class="perf-vchart-bars">
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">284μs</div><div class="perf-vchart-fill wf" style="height: 5%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">39.3ms</div><div class="perf-vchart-fill wc" style="height: 84%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">110.3ms</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">284μs</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">31.2ms</div><div class="perf-vchart-fill wc" style="height: 83%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">102.8ms</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
       </div>
       <div class="perf-vchart-group-label">Conc 8 wf</div>
-    </div>
-    <div class="perf-vchart-divider"></div>
+    </div>    <div class="perf-vchart-divider"></div>
     <div class="perf-vchart-group">
       <div class="perf-vchart-bars">
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">129μs</div><div class="perf-vchart-fill wf" style="height: 5%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">5.6ms</div><div class="perf-vchart-fill wc" style="height: 77%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">18.5ms</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">134μs</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">5.0ms</div><div class="perf-vchart-fill wc" style="height: 75%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">21.6ms</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
       </div>
       <div class="perf-vchart-group-label">Cond 10</div>
-    </div>
-    <div class="perf-vchart-divider"></div>
+    </div>    <div class="perf-vchart-divider"></div>
     <div class="perf-vchart-group">
       <div class="perf-vchart-bars">
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">301μs</div><div class="perf-vchart-fill wf" style="height: 5%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">26.7ms</div><div class="perf-vchart-fill wc" style="height: 85%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">63.0ms</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">367μs</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">17.1ms</div><div class="perf-vchart-fill wc" style="height: 78%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">63.8ms</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
       </div>
       <div class="perf-vchart-group-label">Cond 50</div>
     </div>
@@ -293,37 +284,37 @@ Measured WorkflowForge gap **widens as the scripted workload grows** in these sw
 
 | Runtime | WorkflowForge | Workflow Core | Elsa |
 |---------|---------------|---------------|------|
-| .NET 10.0 | 119μs | 7074μs | 22028μs |
-| .NET 8.0 | 127μs | 5661μs | 18257μs |
-| .NET FX 4.8 | 110μs | 5896μs | N/A† |
+| .NET 10.0 | 115μs | 6177μs | 26550μs |
+| .NET 8.0 | 128μs | 4018μs | 22635μs |
+| .NET FX 4.8 | 116μs | 3460μs | N/A† |
 
 #### Parameter Sweep (.NET 8.0)
 
 | Operations | WorkflowForge | Workflow Core | Elsa | WF vs WC | WF vs Elsa |
 |------------|---------------|---------------|------|----------|------------|
-| 1 | 101μs | 1004μs | 8710μs | **9.9x faster** | **86.2x faster** |
-| 5 | 116μs | 3092μs | 14825μs | **26.7x faster** | **128.1x faster** |
-| 10 | 127μs | 5661μs | 18257μs | **44.7x faster** | **144.1x faster** |
-| 25 | 230μs | 12896μs | 36010μs | **56.1x faster** | **156.6x faster** |
-| 50 | 301μs | 29137μs | 61941μs | **96.7x faster** | **205.5x faster** |
+| 1 | 108μs | 1024μs | 10893μs | **9.5x faster** | **100.8x faster** |
+| 5 | 119μs | 2457μs | 16325μs | **20.6x faster** | **137.2x faster** |
+| 10 | 128μs | 4018μs | 22635μs | **31.4x faster** | **177.0x faster** |
+| 25 | 213μs | 8868μs | 39144μs | **41.7x faster** | **183.9x faster** |
+| 50 | 323μs | 17260μs | 63901μs | **53.4x faster** | **197.8x faster** |
 
 #### Memory Allocation (10 ops, by Runtime)
 
 | Runtime | WorkflowForge | Workflow Core | Elsa |
 |---------|---------------|---------------|------|
-| .NET 10.0 | 18.22KB | 408.23KB | 3.01MB |
-| .NET 8.0 | 18.20KB | 415.16KB | 3.05MB |
-| .NET FX 4.8 | 40KB | 528KB | N/A† |
+| .NET 10.0 | 13KB | 296.35KB | 3.14MB |
+| .NET 8.0 | 13KB | 306.53KB | 3.18MB |
+| .NET FX 4.8 | 40KB | 376KB | N/A† |
 
 #### Memory Allocation - Parameter Sweep (.NET 8.0)
 
 | Operations | WorkflowForge | Workflow Core | Elsa |
 |------------|---------------|---------------|------|
-| 1 | 4.75KB | 44.76KB | 1.29MB |
-| 5 | 10.71KB | 210.85KB | 2.04MB |
-| 10 | 18.20KB | 415.16KB | 3.05MB |
-| 25 | 47.16KB | 1.01MB | 5.89MB |
-| 50 | 84.41KB | 2.01MB | 10.76MB |
+| 1 | 2.20KB | 47.44KB | 1.46MB |
+| 5 | 6.98KB | 162.78KB | 2.24MB |
+| 10 | 13KB | 306.53KB | 3.18MB |
+| 25 | 37.45KB | 731KB | 6.08MB |
+| 50 | 66.75KB | 1.41MB | 10.98MB |
 
 ---
 
@@ -335,33 +326,33 @@ Measured WorkflowForge gap **widens as the scripted workload grows** in these sw
 
 | Runtime | WorkflowForge | Workflow Core | Elsa |
 |---------|---------------|---------------|------|
-| .NET 10.0 | 129μs | 7070μs | 22211μs |
-| .NET 8.0 | 133μs | 5571μs | 20319μs |
-| .NET FX 4.8 | 122μs | 5904μs | N/A† |
+| .NET 10.0 | 129μs | 4848μs | 22383μs |
+| .NET 8.0 | 137μs | 4022μs | 20776μs |
+| .NET FX 4.8 | 121μs | 3508μs | N/A† |
 
 #### Parameter Sweep (.NET 8.0)
 
 | Operations | WorkflowForge | Workflow Core | Elsa | WF vs WC | WF vs Elsa |
 |------------|---------------|---------------|------|----------|------------|
-| 5 | 124μs | 3102μs | 16469μs | **25.1x faster** | **133.0x faster** |
-| 10 | 133μs | 5571μs | 20319μs | **42.0x faster** | **153.2x faster** |
-| 25 | 228μs | 13157μs | 33767μs | **57.7x faster** | **148.1x faster** |
+| 5 | 118μs | 2399μs | 15420μs | **20.2x faster** | **130.1x faster** |
+| 10 | 137μs | 4022μs | 20776μs | **29.3x faster** | **151.6x faster** |
+| 25 | 207μs | 8821μs | 40000μs | **42.6x faster** | **193.2x faster** |
 
 #### Memory Allocation (by Runtime)
 
 | Runtime | WorkflowForge | Workflow Core | Elsa |
 |---------|---------------|---------------|------|
-| .NET 10.0 | 16.86KB | 408KB | 3.02MB |
-| .NET 8.0 | 16.84KB | 415.30KB | 3.03MB |
-| .NET FX 4.8 | 48KB | 520KB | N/A† |
+| .NET 10.0 | 13.48KB | 295.33KB | 3.18MB |
+| .NET 8.0 | 13.48KB | 305.82KB | 3.17MB |
+| .NET FX 4.8 | 48KB | 400KB | N/A† |
 
 #### Memory Allocation - Parameter Sweep (.NET 8.0)
 
 | Operations | WorkflowForge | Workflow Core | Elsa |
 |------------|---------------|---------------|------|
-| 5 | 10.09KB | 210.85KB | 2.06MB |
-| 10 | 16.84KB | 415.30KB | 3.03MB |
-| 25 | 39.27KB | 1.01MB | 5.89MB |
+| 5 | 7.30KB | 162.91KB | 2.24MB |
+| 10 | 13.48KB | 305.82KB | 3.17MB |
+| 25 | 34.31KB | 729.60KB | 6.08MB |
 
 ---
 
@@ -373,33 +364,33 @@ Measured WorkflowForge gap **widens as the scripted workload grows** in these sw
 
 | Runtime | WorkflowForge | Workflow Core | Elsa |
 |---------|---------------|---------------|------|
-| .NET 10.0 | 138μs | 7117μs | 21034μs |
-| .NET 8.0 | 129μs | 5559μs | 18548μs |
-| .NET FX 4.8 | 117μs | 5892μs | N/A† |
+| .NET 10.0 | 134μs | 4956μs | 21605μs |
+| .NET 8.0 | 134μs | 3937μs | 20058μs |
+| .NET FX 4.8 | 103μs | 3383μs | N/A† |
 
 #### Parameter Sweep (.NET 8.0)
 
 | Operations | WorkflowForge | Workflow Core | Elsa | WF vs WC | WF vs Elsa |
 |------------|---------------|---------------|------|----------|------------|
-| 10 | 129μs | 5559μs | 18548μs | **43.0x faster** | **143.4x faster** |
-| 25 | 225μs | 13139μs | 34946μs | **58.5x faster** | **155.6x faster** |
-| 50 | 301μs | 26680μs | 62951μs | **88.5x faster** | **208.9x faster** |
+| 10 | 134μs | 3937μs | 20058μs | **29.3x faster** | **149.5x faster** |
+| 25 | 242μs | 9116μs | 41345μs | **37.7x faster** | **170.9x faster** |
+| 50 | 367μs | 17105μs | 63756μs | **46.6x faster** | **173.6x faster** |
 
 #### Memory Allocation (by Runtime)
 
 | Runtime | WorkflowForge | Workflow Core | Elsa |
 |---------|---------------|---------------|------|
-| .NET 10.0 | 20KB | 407.38KB | 3.01MB |
-| .NET 8.0 | 20KB | 416.54KB | 3.03MB |
-| .NET FX 4.8 | 48KB | 528KB | N/A† |
+| .NET 10.0 | 14.27KB | 296.22KB | 3.14MB |
+| .NET 8.0 | 14.27KB | 305KB | 3.18MB |
+| .NET FX 4.8 | 32KB | 384KB | N/A† |
 
 #### Memory Allocation - Parameter Sweep (.NET 8.0)
 
 | Operations | WorkflowForge | Workflow Core | Elsa |
 |------------|---------------|---------------|------|
-| 10 | 20KB | 416.54KB | 3.03MB |
-| 25 | 46.86KB | 1.01MB | 5.89MB |
-| 50 | 88.20KB | 2.01MB | 10.78MB |
+| 10 | 14.27KB | 305KB | 3.18MB |
+| 25 | 35.94KB | 729.88KB | 6.08MB |
+| 50 | 68.55KB | 1.41MB | 10.98MB |
 
 ---
 
@@ -411,33 +402,33 @@ Measured WorkflowForge gap **widens as the scripted workload grows** in these sw
 
 | Runtime | WorkflowForge | Workflow Core | Elsa |
 |---------|---------------|---------------|------|
-| .NET 10.0 | 322μs | 32922μs | 58601μs |
-| .NET 8.0 | 337μs | 26325μs | 63196μs |
-| .NET FX 4.8 | 326μs | 28308μs | N/A† |
+| .NET 10.0 | 317μs | 20236μs | 60556μs |
+| .NET 8.0 | 301μs | 17250μs | 63216μs |
+| .NET FX 4.8 | 302μs | 16437μs | N/A† |
 
 #### Parameter Sweep (.NET 8.0)
 
 | Items | WorkflowForge | Workflow Core | Elsa | WF vs WC | WF vs Elsa |
 |------------|---------------|---------------|------|----------|------------|
-| 10 | 121μs | 5592μs | 21545μs | **46.2x faster** | **177.9x faster** |
-| 50 | 337μs | 26325μs | 63196μs | **78.1x faster** | **187.6x faster** |
-| 100 | 480μs | 56989μs | 120752μs | **118.8x faster** | **251.7x faster** |
+| 10 | 119μs | 3916μs | 19968μs | **33.0x faster** | **168.1x faster** |
+| 50 | 301μs | 17250μs | 63216μs | **57.3x faster** | **210.0x faster** |
+| 100 | 457μs | 41298μs | 121483μs | **90.3x faster** | **265.6x faster** |
 
 #### Memory Allocation (by Runtime)
 
 | Runtime | WorkflowForge | Workflow Core | Elsa |
 |---------|---------------|---------------|------|
-| .NET 10.0 | 96.20KB | 1.96MB | 10.89MB |
-| .NET 8.0 | 96.18KB | 2.01MB | 10.76MB |
-| .NET FX 4.8 | 168KB | 2.40MB | N/A† |
+| .NET 10.0 | 75.91KB | 1.36MB | 10.92MB |
+| .NET 8.0 | 75.91KB | 1.41MB | 11.02MB |
+| .NET FX 4.8 | 144KB | 1.73MB | N/A† |
 
 #### Memory Allocation - Parameter Sweep (.NET 8.0)
 
 | Items | WorkflowForge | Workflow Core | Elsa |
 |------------|---------------|---------------|------|
-| 10 | 21KB | 416.31KB | 3.04MB |
-| 50 | 96.18KB | 2.01MB | 10.76MB |
-| 100 | 192.52KB | 4.01MB | 20.46MB |
+| 10 | 15.12KB | 304.81KB | 3.20MB |
+| 50 | 75.91KB | 1.41MB | 11.02MB |
+| 100 | 154.19KB | 2.79MB | 21.14MB |
 
 ---
 
@@ -449,25 +440,25 @@ Measured WorkflowForge gap **widens as the scripted workload grows** in these sw
 
 | Runtime | WorkflowForge | Workflow Core | Elsa |
 |---------|---------------|---------------|------|
-| .NET 10.0 | 260μs | 47648μs | 99384μs |
-| .NET 8.0 | 284μs | 39289μs | 110279μs |
-| .NET FX 4.8 | 141μs | 37556μs | N/A† |
+| .NET 10.0 | 284μs | 31234μs | 102780μs |
+| .NET 8.0 | 271μs | 29930μs | 113069μs |
+| .NET FX 4.8 | 154μs | 23959μs | N/A† |
 
 #### Parameter Sweep (.NET 8.0)
 
 | Workers | WorkflowForge | Workflow Core | Elsa | WF vs WC | WF vs Elsa |
 |------------|---------------|---------------|------|----------|------------|
-| 1 | 140μs | 5325μs | 18919μs | **38.1x faster** | **135.5x faster** |
-| 4 | 212μs | 19182μs | 58658μs | **90.5x faster** | **276.8x faster** |
-| 8 | 284μs | 39289μs | 110279μs | **138.2x faster** | **387.9x faster** |
+| 1 | 168μs | 3840μs | 20870μs | **22.9x faster** | **124.3x faster** |
+| 4 | 218μs | 15492μs | 60266μs | **71.2x faster** | **277.0x faster** |
+| 8 | 271μs | 29930μs | 113069μs | **110.4x faster** | **416.9x faster** |
 
 #### Memory Allocation (by Runtime)
 
 | Runtime | WorkflowForge | Workflow Core | Elsa |
 |---------|---------------|---------------|------|
-| .NET 10.0 | 158.66KB | 3.04MB | 19.07MB |
-| .NET 8.0 | 158.55KB | 3.10MB | 19.18MB |
-| .NET FX 4.8 | 272KB | 3.66MB | N/A† |
+| .NET 10.0 | 159.73KB | 2.13MB | 19.00MB |
+| .NET 8.0 | 159.61KB | 2.20MB | 19.11MB |
+| .NET FX 4.8 | 264KB | 2.73MB | N/A† |
 
 ---
 
@@ -479,17 +470,17 @@ Measured WorkflowForge gap **widens as the scripted workload grows** in these sw
 
 | Runtime | WorkflowForge | Workflow Core | Elsa |
 |---------|---------------|---------------|------|
-| .NET 10.0 | 69.4μs | 1225μs | 9249μs |
-| .NET 8.0 | 107μs | 1027μs | 7383μs |
-| .NET FX 4.8 | 81.0μs | 10284μs | N/A† |
+| .NET 10.0 | 66.2μs | 1318μs | 8254μs |
+| .NET 8.0 | 126μs | 1061μs | 6975μs |
+| .NET FX 4.8 | 86.2μs | 6844μs | N/A† |
 
 #### Memory Allocation (by Runtime)
 
 | Runtime | WorkflowForge | Workflow Core | Elsa |
 |---------|---------------|---------------|------|
-| .NET 10.0 | 7.90KB | 43KB | 1.12MB |
-| .NET 8.0 | 9.24KB | 44.91KB | 1.08MB |
-| .NET FX 4.8 | N/A‡ | 2.74MB | N/A† |
+| .NET 10.0 | 8.09KB | 56.66KB | 1.26MB |
+| .NET 8.0 | 11.69KB | 51.15KB | 1.29MB |
+| .NET FX 4.8 | 0 B | 3.34MB | N/A† |
 
 ---
 
@@ -501,17 +492,17 @@ Measured WorkflowForge gap **widens as the scripted workload grows** in these sw
 
 | Runtime | WorkflowForge | Workflow Core | Elsa |
 |---------|---------------|---------------|------|
-| .NET 10.0 | 17.9μs | 45.6μs | 4.25μs |
-| .NET 8.0 | 22.1μs | 44.4μs | 6.05μs |
-| .NET FX 4.8 | 6.90μs | 13.9μs | N/A† |
+| .NET 10.0 | 24.4μs | 47.9μs | 872μs |
+| .NET 8.0 | 24.8μs | 54.0μs | 889μs |
+| .NET FX 4.8 | 6.60μs | 13.8μs | N/A† |
 
 #### Memory Allocation (by Runtime)
 
 | Runtime | WorkflowForge | Workflow Core | Elsa |
 |---------|---------------|---------------|------|
-| .NET 10.0 | 4.51KB | 8.59KB | 424 B |
-| .NET 8.0 | 4.49KB | 8.58KB | 424 B |
-| .NET FX 4.8 | N/A‡ | N/A‡ | N/A† |
+| .NET 10.0 | 4.51KB | 8.59KB | 171.57KB |
+| .NET 8.0 | 4.49KB | 8.58KB | 173.40KB |
+| .NET FX 4.8 | 0 B | 0 B | N/A† |
 
 ---
 
@@ -523,17 +514,17 @@ Measured WorkflowForge gap **widens as the scripted workload grows** in these sw
 
 | Runtime | WorkflowForge | Workflow Core | Elsa |
 |---------|---------------|---------------|------|
-| .NET 10.0 | 108μs | N/A | 7464μs |
-| .NET 8.0 | 105μs | N/A | 6580μs |
-| .NET FX 4.8 | 33.6μs | N/A | N/A† |
+| .NET 10.0 | 183μs | N/A | 16011μs |
+| .NET 8.0 | 170μs | N/A | 16732μs |
+| .NET FX 4.8 | 82.6μs | N/A | N/A† |
 
 #### Memory Allocation (by Runtime)
 
 | Runtime | WorkflowForge | Workflow Core | Elsa |
 |---------|---------------|---------------|------|
-| .NET 10.0 | 4.48KB | N/A | 1.00MB |
-| .NET 8.0 | 4.46KB | N/A | 1.02MB |
-| .NET FX 4.8 | N/A‡ | N/A | N/A† |
+| .NET 10.0 | 4.48KB | N/A | 1.13MB |
+| .NET 8.0 | 4.52KB | N/A | 1.22MB |
+| .NET FX 4.8 | 0 B | N/A | N/A† |
 
 ---
 
@@ -545,33 +536,33 @@ Measured WorkflowForge gap **widens as the scripted workload grows** in these sw
 
 | Runtime | WorkflowForge | Workflow Core | Elsa |
 |---------|---------------|---------------|------|
-| .NET 10.0 | 59.3μs | 17133μs | 34627μs |
-| .NET 8.0 | 59.7μs | 13798μs | 33184μs |
-| .NET FX 4.8 | 55.9μs | 15166μs | N/A† |
+| .NET 10.0 | 57.9μs | 11032μs | 38516μs |
+| .NET 8.0 | 50.0μs | 9053μs | 39287μs |
+| .NET FX 4.8 | 65.5μs | 8424μs | N/A† |
 
 #### Parameter Sweep (.NET 8.0)
 
 | Transitions | WorkflowForge | Workflow Core | Elsa | WF vs WC | WF vs Elsa |
 |------------|---------------|---------------|------|----------|------------|
-| 5 | 35.5μs | 3608μs | 13319μs | **101.8x faster** | **375.7x faster** |
-| 10 | 38.0μs | 6163μs | 20172μs | **162.0x faster** | **530.2x faster** |
-| 25 | 59.7μs | 13798μs | 33184μs | **231.1x faster** | **555.8x faster** |
+| 5 | 34.5μs | 3006μs | 18145μs | **87.3x faster** | **526.7x faster** |
+| 10 | 47.4μs | 4424μs | 21771μs | **93.4x faster** | **459.8x faster** |
+| 25 | 50.0μs | 9053μs | 39287μs | **181.1x faster** | **785.7x faster** |
 
 #### Memory Allocation (by Runtime)
 
 | Runtime | WorkflowForge | Workflow Core | Elsa |
 |---------|---------------|---------------|------|
-| .NET 10.0 | 24KB | 1.03MB | 5.85MB |
-| .NET 8.0 | 23.94KB | 1.05MB | 5.89MB |
-| .NET FX 4.8 | 24KB | 1.25MB | N/A† |
+| .NET 10.0 | 14.16KB | 737.08KB | 6.04MB |
+| .NET 8.0 | 14.16KB | 760.17KB | 6.08MB |
+| .NET FX 4.8 | 0 B | 952KB | N/A† |
 
 #### Memory Allocation - Parameter Sweep (.NET 8.0)
 
 | Transitions | WorkflowForge | Workflow Core | Elsa |
 |------------|---------------|---------------|------|
-| 5 | 6.09KB | 255.20KB | 2.04MB |
-| 10 | 9.13KB | 457.20KB | 3.04MB |
-| 25 | 23.94KB | 1.05MB | 5.89MB |
+| 5 | 2.45KB | 194.68KB | 2.24MB |
+| 10 | 3.94KB | 336KB | 3.17MB |
+| 25 | 14.16KB | 760.17KB | 6.08MB |
 
 ---
 
@@ -583,24 +574,24 @@ Measured WorkflowForge gap **widens as the scripted workload grows** in these sw
 
 | Runtime | WorkflowForge | Workflow Core | Elsa |
 |---------|---------------|---------------|------|
-| .NET 10.0 | 72ms | 72ms | 86ms |
-| .NET 8.0 | 72ms | 71ms | 85ms |
+| .NET 10.0 | 72ms | 71ms | 84ms |
+| .NET 8.0 | 72ms | 71ms | 84ms |
 | .NET FX 4.8 | 77ms | 77ms | N/A† |
 
 #### Parameter Sweep (.NET 8.0)
 
 | Ops/Delay | WorkflowForge | Workflow Core | Elsa | WF vs WC | WF vs Elsa |
 |------------|---------------|---------------|------|----------|------------|
-| 3 ops / 1ms | 40ms | 40ms | 54ms | **1.0x faster** | **1.3x faster** |
-| 5 ops / 5ms | 72ms | 71ms | 85ms | **1.0x faster** | **1.2x faster** |
+| 3 ops / 1ms | 39ms | 39ms | 52ms | **1.0x faster** | **1.3x faster** |
+| 5 ops / 5ms | 72ms | 71ms | 84ms | **1.0x faster** | **1.2x faster** |
 
 #### Memory Allocation (by Runtime)
 
 | Runtime | WorkflowForge | Workflow Core | Elsa |
 |---------|---------------|---------------|------|
-| .NET 10.0 | 5.78KB | 255.54KB | 2.19MB |
-| .NET 8.0 | 5.77KB | 260.61KB | 2.21MB |
-| .NET FX 4.8 | N/A‡ | 328KB | N/A† |
+| .NET 10.0 | 2.25KB | 192KB | 2.37MB |
+| .NET 8.0 | 2.27KB | 199.88KB | 2.39MB |
+| .NET FX 4.8 | 0 B | 272KB | N/A† |
 
 ---
 
@@ -612,25 +603,25 @@ Measured WorkflowForge gap **widens as the scripted workload grows** in these sw
 
 | Runtime | WorkflowForge | Workflow Core | Elsa |
 |---------|---------------|---------------|------|
-| .NET 10.0 | 50.2μs | 2214μs | 22285μs |
-| .NET 8.0 | 51.7μs | 1847μs | 27308μs |
-| .NET FX 4.8 | 30.6μs | 1561μs | N/A† |
+| .NET 10.0 | 47.1μs | 1976μs | 23090μs |
+| .NET 8.0 | 45.9μs | 1668μs | 27943μs |
+| .NET FX 4.8 | 32.6μs | 1347μs | N/A† |
 
 #### Parameter Sweep (.NET 8.0)
 
 | Operations | WorkflowForge | Workflow Core | Elsa | WF vs WC | WF vs Elsa |
 |------------|---------------|---------------|------|----------|------------|
-| 4 | 45.2μs | 1777μs | 11791μs | **39.3x faster** | **260.9x faster** |
-| 8 | 46.9μs | 1809μs | 18320μs | **38.6x faster** | **390.6x faster** |
-| 16 | 51.7μs | 1847μs | 27308μs | **35.7x faster** | **528.2x faster** |
+| 4 | 40.8μs | 1641μs | 14102μs | **40.3x faster** | **346.1x faster** |
+| 8 | 40.4μs | 1709μs | 16335μs | **42.4x faster** | **404.8x faster** |
+| 16 | 45.9μs | 1668μs | 27943μs | **36.3x faster** | **608.8x faster** |
 
 #### Memory Allocation (by Runtime)
 
 | Runtime | WorkflowForge | Workflow Core | Elsa |
 |---------|---------------|---------------|------|
-| .NET 10.0 | 8.75KB | 120.43KB | 4.56MB |
-| .NET 8.0 | 9.00KB | 122.84KB | 4.67MB |
-| .NET FX 4.8 | N/A‡ | 176KB | N/A† |
+| .NET 10.0 | 2.91KB | 114.15KB | 4.65MB |
+| .NET 8.0 | 3.14KB | 115.88KB | 4.76MB |
+| .NET FX 4.8 | 0 B | 160KB | N/A† |
 
 ---
 
@@ -642,24 +633,24 @@ Measured WorkflowForge gap **widens as the scripted workload grows** in these sw
 
 | Runtime | WorkflowForge | Workflow Core | Elsa |
 |---------|---------------|---------------|------|
-| .NET 10.0 | 8ms | 8ms | 21ms |
-| .NET 8.0 | 8ms | 9ms | 21ms |
+| .NET 10.0 | 7ms | 8ms | 19ms |
+| .NET 8.0 | 8ms | 8ms | 21ms |
 | .NET FX 4.8 | 13ms | 13ms | N/A† |
 
 #### Parameter Sweep (.NET 8.0)
 
 | Delay | WorkflowForge | Workflow Core | Elsa | WF vs WC | WF vs Elsa |
 |------------|---------------|---------------|------|----------|------------|
-| 1ms | 8ms | 9ms | 21ms | **1.1x faster** | **2.8x faster** |
-| 5ms | 9ms | 9ms | 22ms | **1.0x faster** | **2.5x faster** |
+| 1ms | 8ms | 8ms | 21ms | **1.1x faster** | **2.7x faster** |
+| 5ms | 8ms | 8ms | 20ms | **1.0x faster** | **2.6x faster** |
 
 #### Memory Allocation (by Runtime)
 
 | Runtime | WorkflowForge | Workflow Core | Elsa |
 |---------|---------------|---------------|------|
-| .NET 10.0 | 4.23KB | 35.73KB | 1.06MB |
-| .NET 8.0 | 4.21KB | 36.21KB | 1.03MB |
-| .NET FX 4.8 | N/A‡ | 72KB | N/A† |
+| .NET 10.0 | 1.65KB | 49KB | 1.18MB |
+| .NET 8.0 | 1.65KB | 42.55KB | 1.19MB |
+| .NET FX 4.8 | 0 B | 72KB | N/A† |
 
 ---
 
@@ -669,27 +660,27 @@ Measured WorkflowForge gap **widens as the scripted workload grows** in these sw
 
 | # | Scenario | Speed Advantage | Memory Advantage |
 |---|----------|-----------------|------------------|
-| 1 | Sequential (10 ops) | 44-185x | 13-171x |
-| 2 | Data Passing (10 ops) | 42-171x | 10-184x |
-| 3 | Conditional (10 ops) | 42-152x | 11-155x |
-| 4 | Loop (50 items) | 78-187x | 14-115x |
-| 5 | Concurrent (8 workers) | 138-387x | 13-123x |
-| 6 | Error Handling | 9-133x | 4-144x |
-| 7 | Creation Overhead | 2-3x | 0.1-2x |
-| 8 | Complete Lifecycle | 62-69x | 229-235x |
-| 9 | State Transitions (25) | **231-583x** | 43-251x |
-| 10 | Long Running | ~1x (delay-bound) | 44-392x |
-| 11 | Parallel (16 ops) | 35-528x | 13-533x |
-| 12 | Event-Driven | 1.0-2.8x | 8-257x |
+| 1 | Sequential (10 ops) | 29-231x | 9-250x |
+| 2 | Data Passing (10 ops) | 28-174x | 8-241x |
+| 3 | Conditional (10 ops) | 29-160x | 12-227x |
+| 4 | Loop (50 items) | 54-209x | 12-148x |
+| 5 | Concurrent (8 workers) | 109-416x | 10-122x |
+| 6 | Error Handling | 8-124x | 4-159x |
+| 7 | Creation Overhead | 1-35x | 1-38x |
+| 8 | Complete Lifecycle | 87-98x | 258-276x |
+| 9 | State Transitions (25) | **128-785x** | 52-439x |
+| 10 | Long Running | ~1x (delay-bound) | 85-1077x |
+| 11 | Parallel (16 ops) | 36-608x | 36-1633x |
+| 12 | Event-Driven | 1.0-2.7x | 25-736x |
 
 Ranges include all three runtimes (.NET 10.0, .NET 8.0, .NET Framework 4.8). Elsa is excluded from .NET Framework 4.8 comparisons.
 
-**Overall Speed Range**: **2-583x faster execution** (compute-bound scenarios)  
-**Overall Memory Range**: **1-533x less memory allocation**
+**Overall Speed Range**: **1-785x faster execution** (compute-bound scenarios)  
+**Overall Memory Range**: **1-1633x less memory allocation**
 
 ### Reading the summary table
 
-1. **State transitions** carries the widest execution spread we recorded (**231-583x** in the sweep).
+1. **State transitions** carries the widest execution spread we recorded (**128-785x** in the sweep).
 2. **Concurrent** work stays in a high multiple band vs Elsa on the runtimes listed.
 3. **Long running** and **event-driven** rows are delay-heavy; the standout delta there is allocation.
 4. On .NET 10.0 and 8.0, WorkflowForge reported less allocated memory in every row we logged (Elsa omitted on .NET Framework 4.8).
@@ -791,7 +782,7 @@ All scenarios implement **identical logic** across all frameworks:
 - Elsa implementations use proper workflow completion await
 - WorkflowForge implementations use standard `ForgeAsync()`
 
-**2.3.0 harness note**: the numbers in this document come from the September 2026 (2.2.0) run. After that run, the WorkflowForge arms were changed to create their foundry and register operations in untimed setup — the Workflow Core arms already did, so the 2.2.0 WorkflowForge medians include setup cost the competitors' medians did not. The next published run will reflect the aligned harness.
+**2.3.0 harness note**: the numbers in this document come from the **December 2026 / 2.3.0** publish (10 iterations per job). Every arm registers foundries and operations in untimed setup. Do not compare these medians to pre-alignment September 2026 snapshots where WorkflowForge still timed setup work.
 
 ### Reproduction
 
@@ -816,7 +807,7 @@ All results meet statistical significance criteria:
 
 ## Summary
 
-Across these twelve scenarios, the harness logged **2–583x faster execution** and **1–533x lower allocation** for WorkflowForge vs Workflow Core and Elsa on .NET 10.0, 8.0, and .NET Framework 4.8. The deltas line up with a few concrete differences:
+Across these twelve scenarios, the harness logged **1–785x faster execution** and **1–1633x lower allocation** for WorkflowForge vs Workflow Core and Elsa on .NET 10.0, 8.0, and .NET Framework 4.8. The deltas line up with a few concrete differences:
 
 1. Fewer moving parts in the default path: no host-owned worker pool, no baked-in durable store, no JSON round-trip on every hop.
 2. **`ConcurrentDictionary` state** instead of large per-step object graphs in this test code.

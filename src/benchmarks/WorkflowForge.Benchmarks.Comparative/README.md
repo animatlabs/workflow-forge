@@ -1,12 +1,12 @@
 # WorkflowForge comparative benchmarks
 
-**Last updated:** September 2026 (results from the 2.2.0 release run; 2.3.0 numbers publish after the 2.3.0 release run)
+**Last updated:** December 2026 (2.3.0 publish run; 10 iterations per job)
 
 Head-to-head numbers: **WorkflowForge** vs **Workflow Core** vs **Elsa Workflows** on the same logical scenarios, each written the way that library expects.
 
 ## Frameworks
 
-- **WorkflowForge 2.2.0:** zero dependency, in-process orchestration
+- **WorkflowForge 2.3.0:** zero dependency, in-process orchestration
 - **Workflow Core:** persistence-first engine
 - **Elsa Workflows:** designer-friendly, HTTP-heavy workflows
 
@@ -53,8 +53,8 @@ Reports sit in `BenchmarkDotNet.Artifacts/results/` and per-scenario folders.
 
 ## Headline results
 
-- **2–583×** faster execution across the 12 scenarios in these runs (peak: state transitions vs Elsa)
-- **1–533×** lower allocation where we measured allocations
+- **1–785×** faster execution across the 12 scenarios in these runs (peak: state transitions vs Elsa)
+- **1–1633×** lower allocation where we measured allocations
 - WorkflowForge stayed in the microsecond band while several competitors sat in milliseconds
 
 ### Why WorkflowForge reads faster here

@@ -48,10 +48,9 @@ BENCH_RUN_ALL_TFMS = "dotnet run -c Release -f net48 -f net8.0 -f net10.0"
 # Version/date stamped into the benchmark docs. These describe the benchmark run
 # whose extracted data this script applies (benchmark_extract.json) — NOT the repo
 # version in src/Directory.Build.props, which runs ahead of the published data
-# (2.3.0 docs still report the 2.2.0 run until a new published run lands).
-BENCHMARK_DATA_VERSION = "2.2.0"
-BENCHMARK_DATA_MONTH = "September 2026"
-BENCHMARK_RUN_DATE = "September 15, 2026"
+BENCHMARK_DATA_VERSION = "2.3.0"
+BENCHMARK_DATA_MONTH = "December 2026"
+BENCHMARK_RUN_DATE = "December 30, 2026"
 
 
 def _chart_time_label(us: float | None) -> str:
@@ -115,8 +114,12 @@ def _state_machine_vchart_inner(s9: dict) -> str:
 
 def patch_state_machine_vcharts(text: str, s9: dict) -> str:
     inner = _state_machine_vchart_inner(s9)
+    return patch_vchart_container(text, "State Transitions", inner)
+
+
+def patch_vchart_container(text: str, title_prefix: str, inner: str) -> str:
     return re.sub(
-        r'(<div class="perf-vchart-title">State Transitions[^<]*</div>\s*'
+        rf'(<div class="perf-vchart-title">{re.escape(title_prefix)}[^<]*</div>\s*'
         r'<div class="perf-vchart-subtitle">[^<]*</div>\s*'
         r'<div class="perf-vchart-container">)\s*.*?\s*(</div>\s*'
         r'<div class="perf-vchart-legend">)',
@@ -127,17 +130,138 @@ def patch_state_machine_vcharts(text: str, s9: dict) -> str:
     )
 
 
+def _vchart_pair_bars(seq_us: float, conc_us: float) -> tuple[str, str]:
+    heights = _bar_heights([seq_us, conc_us])
+    seq_l = _chart_time_label(seq_us)
+    conc_l = _chart_time_label(conc_us)
+    bars = (
+        f'        <div class="perf-vchart-bar"><div class="perf-vchart-val">{seq_l}</div>'
+        f'<div class="perf-vchart-fill wc" style="height: {heights[0]:.0f}%;"></div></div>\n'
+        f'        <div class="perf-vchart-bar"><div class="perf-vchart-val">{conc_l}</div>'
+        f'<div class="perf-vchart-fill wf" style="height: {heights[1]:.0f}%;"></div></div>'
+    )
+    return bars, seq_l
+
+
+def _vchart_triple_bars(wf_us: float, wc_us: float, el_us: float | None) -> str:
+    values = [wf_us, wc_us]
+    if el_us:
+        values.append(el_us)
+    heights = _bar_heights(values)
+    bars = [
+        f'        <div class="perf-vchart-bar"><div class="perf-vchart-val">{_chart_time_label(wf_us)}</div>'
+        f'<div class="perf-vchart-fill wf" style="height: {heights[0]:.0f}%;"></div></div>',
+        f'        <div class="perf-vchart-bar"><div class="perf-vchart-val">{_chart_time_label(wc_us)}</div>'
+        f'<div class="perf-vchart-fill wc" style="height: {heights[1]:.0f}%;"></div></div>',
+    ]
+    if el_us:
+        bars.append(
+            f'        <div class="perf-vchart-bar"><div class="perf-vchart-val">{_chart_time_label(el_us)}</div>'
+            f'<div class="perf-vchart-fill elsa" style="height: {heights[2]:.0f}%;"></div></div>'
+        )
+    return "\n".join(bars)
+
+
+def _memory_vchart_inner(comp: dict) -> str:
+    s5 = comp["scenarios"]["5"]["canonical"]
+    groups: list[str] = []
+    for rt_key, label in [("net10", ".NET 10.0"), ("net8", ".NET 8.0"), ("net48", ".NET FX 4.8")]:
+        c = s5[rt_key]
+        wf_a = c["wf_alloc"] or 1
+        wc_a = c["wc_alloc"] or wf_a
+        el_a = c.get("elsa_alloc")
+        values = [wf_a, wc_a]
+        if el_a:
+            values.append(el_a)
+        heights = _bar_heights([float(v) for v in values])
+        bars = [
+            f'        <div class="perf-vchart-bar"><div class="perf-vchart-val">{fmt_b(wf_a)}</div>'
+            f'<div class="perf-vchart-fill wf" style="height: {heights[0]:.0f}%;"></div></div>',
+            f'        <div class="perf-vchart-bar"><div class="perf-vchart-val">{fmt_b(wc_a)}</div>'
+            f'<div class="perf-vchart-fill wc" style="height: {heights[1]:.0f}%;"></div></div>',
+        ]
+        if el_a:
+            bars.append(
+                f'        <div class="perf-vchart-bar"><div class="perf-vchart-val">{fmt_b(el_a)}</div>'
+                f'<div class="perf-vchart-fill elsa" style="height: {heights[2]:.0f}%;"></div></div>'
+            )
+        inner = "\n".join(bars)
+        groups.append(
+            f'    <div class="perf-vchart-group">\n'
+            f"      <div class=\"perf-vchart-bars\">\n{inner}\n"
+            f"      </div>\n"
+            f'      <div class="perf-vchart-group-label">{label}</div>\n'
+            f"    </div>"
+        )
+    return '    <div class="perf-vchart-divider"></div>\n'.join(groups)
+
+
+def _scaling_vchart_inner(comp: dict) -> str:
+    def sweep_us(n: int, label: str) -> tuple[float, float, float | None]:
+        sw = comp["scenarios"][str(n)]["sweeps"][label]
+        return sw["wf"]["us"], sw["wc"]["us"], sw["elsa"]["us"]
+
+    def canon(n: int, rt: str = "net10") -> tuple[float, float, float | None]:
+        c = comp["scenarios"][str(n)]["canonical"][rt]
+        return c["wf_us"], c["wc_us"], c.get("elsa_us")
+
+    configs: list[tuple[str, tuple[float, float, float | None]]] = [
+        ("Seq 1 op", sweep_us(1, "1")),
+        ("Seq 50 ops", sweep_us(1, "50")),
+        ("Loop 10", sweep_us(4, "10")),
+        ("Loop 100", sweep_us(4, "100")),
+        ("Conc 1 wf", sweep_us(5, "1")),
+        ("Conc 8 wf", canon(5)),
+        ("Cond 10", canon(3)),
+        ("Cond 50", sweep_us(3, "50")),
+    ]
+    groups: list[str] = []
+    for label, (wf, wc, el) in configs:
+        if not wf or not wc:
+            continue
+        inner = _vchart_triple_bars(wf, wc, el)
+        groups.append(
+            f'    <div class="perf-vchart-group">\n'
+            f"      <div class=\"perf-vchart-bars\">\n{inner}\n"
+            f"      </div>\n"
+            f'      <div class="perf-vchart-group-label">{label}</div>\n'
+            f"    </div>"
+        )
+    return '    <div class="perf-vchart-divider"></div>\n'.join(groups)
+
+
+def patch_competitive_extra_vcharts(text: str, comp: dict) -> str:
+    s5_10 = comp["scenarios"]["5"]["canonical"]["net10"]
+    wf_m = fmt_b(s5_10["wf_alloc"])
+    wc_m = fmt_b(s5_10["wc_alloc"])
+    el_m = fmt_b(s5_10["elsa_alloc"])
+    text = re.sub(
+        r'(<div class="perf-vchart-title">Memory Allocation - Concurrent Execution[^<]*</div>\s*'
+        r'<div class="perf-vchart-subtitle">)[^<]+(</div>)',
+        rf"\1Concurrent run: WorkflowForge {wf_m} reported vs {wc_m} / {el_m} in this harness\2",
+        text,
+        count=1,
+    )
+    text = patch_vchart_container(text, "Memory Allocation - Concurrent Execution", _memory_vchart_inner(comp))
+    text = patch_vchart_container(text, "Execution Scaling - Advantage Grows", _scaling_vchart_inner(comp))
+    return text
+
+
 def fix_performance_reproduction_block(text: str) -> str:
-    """Replace reproduction bash blocks idempotently (avoids duplicated -f flags)."""
+    """Replace reproduction bash blocks idempotently (one -f per dotnet run)."""
+    run_lines = "\n".join(
+        f"dotnet run -c Release -f {tfm}"
+        for tfm in ("net48", "net8.0", "net10.0")
+    )
     internal = (
         "**Internal benchmarks**:\n\n```bash\n"
         "cd src/benchmarks/WorkflowForge.Benchmarks\n"
-        f"{BENCH_RUN_ALL_TFMS}\n```"
+        f"{run_lines}\n```"
     )
     comparative = (
         "**Competitive benchmarks**:\n\n```bash\n"
         "cd src/benchmarks/WorkflowForge.Benchmarks.Comparative\n"
-        f"{BENCH_RUN_ALL_TFMS}\n```"
+        f"{run_lines}\n```"
     )
     text = re.sub(
         r"\*\*Internal benchmarks\*\*:\s*\n+```bash\n.*?```",
@@ -493,6 +617,7 @@ def patch_competitive_analysis(comp: dict) -> None:
 
     s9 = comp["scenarios"]["9"]["canonical"]
     text = patch_state_machine_vcharts(text, s9)
+    text = patch_competitive_extra_vcharts(text, comp)
 
     middle = generate_scenario_breakdown(comp) + "\n" + generate_advantage_summary(comp)
     text = re.sub(
@@ -522,8 +647,21 @@ def patch_competitive_analysis(comp: dict) -> None:
     )
     text = re.sub(
         r"- Run via `dotnet run -c Release`",
-        f"- Run via `{BENCH_RUN_ALL_TFMS}`",
+        "- Run once per TFM: `dotnet run -c Release -f net48` (then `net8.0`, `net10.0`)",
         text,
+    )
+
+    harness_note = (
+        "**2.3.0 harness note**: the numbers in this document come from the **December 2026 / 2.3.0** "
+        "publish (10 iterations per job). Every arm registers foundries and operations in untimed setup. "
+        "Do not compare these medians to pre-alignment September 2026 snapshots where WorkflowForge still "
+        "timed setup work."
+    )
+    text = re.sub(
+        r"\*\*2\.3\.0 harness note\*\*:.*\n",
+        harness_note + "\n",
+        text,
+        count=1,
     )
 
     path.write_text(text, encoding="utf-8")
@@ -567,6 +705,174 @@ def iget(bench: dict, method: str, rt: str, **params: int) -> dict:
     return bench[key][rt]
 
 
+def fmt_internal_alloc(b: int | None) -> str:
+    if b is None:
+        return "—"
+    return ex.format_bytes(b)
+
+
+def _internal_op_vchart_inner(op: dict) -> str:
+    methods = [
+        "LoggingOperationExecution",
+        "DelegateOperationExecution",
+        "CustomOperationExecution",
+        "ActionOperationExecution",
+        "ForEachOperationSmallCollection",
+        "ForEachOperationLargeCollection",
+        "ChainedOperationsExecution",
+        "OperationExceptionHandling",
+    ]
+    groups: list[str] = []
+    for rt_key, label in [("net10", ".NET 10.0"), ("net8", ".NET 8.0"), ("net48", ".NET FX 4.8")]:
+        values = [iget(op, m, rt_key)["median_us"] or 1.0 for m in methods]
+        heights = _bar_heights(values)
+        bars = []
+        for m, h in zip(methods, heights):
+            v = iget(op, m, rt_key)["median_us"]
+            bars.append(
+                f'        <div class="perf-vchart-bar"><div class="perf-vchart-val">{fmt_internal_us(v)}</div>'
+                f'<div class="perf-vchart-fill wf" style="height: {h:.0f}%;"></div></div>'
+            )
+        groups.append(
+            f'    <div class="perf-vchart-group">\n'
+            f"      <div class=\"perf-vchart-bars\">\n" + "\n".join(bars) + "\n"
+            f"      </div>\n"
+            f'      <div class="perf-vchart-group-label">{label}</div>\n'
+            f"    </div>"
+        )
+    return '    <div class="perf-vchart-divider"></div>\n'.join(groups)
+
+
+def _internal_tp_vchart_inner(tp: dict) -> str:
+    groups: list[str] = []
+    for rt_key, label in [("net10", ".NET 10.0"), ("net8", ".NET 8.0"), ("net48", ".NET FX 4.8")]:
+        values = [
+            iget(tp, "SequentialCustomOperations", rt_key, OperationCount=oc)["median_us"] or 1.0
+            for oc in (1, 5, 10, 25, 50)
+        ]
+        heights = _bar_heights(values)
+        bars = []
+        for oc, h in zip((1, 5, 10, 25, 50), heights):
+            v = iget(tp, "SequentialCustomOperations", rt_key, OperationCount=oc)["median_us"]
+            bars.append(
+                f'        <div class="perf-vchart-bar"><div class="perf-vchart-val">{fmt_internal_us(v)}</div>'
+                f'<div class="perf-vchart-fill wf" style="height: {h:.0f}%;"></div></div>'
+            )
+        groups.append(
+            f'    <div class="perf-vchart-group">\n'
+            f"      <div class=\"perf-vchart-bars\">\n" + "\n".join(bars) + "\n"
+            f"      </div>\n"
+            f'      <div class="perf-vchart-group-label">{label}</div>\n'
+            f"    </div>"
+        )
+    return '    <div class="perf-vchart-divider"></div>\n'.join(groups)
+
+
+def _internal_mem_vchart_inner(mem: dict) -> str:
+    patterns = [
+        "MinimalAllocationWorkflow",
+        "SmallObjectAllocation",
+        "StringConcatenationAllocation",
+        "CollectionAllocation",
+        "MemoryPressureScenario",
+        "LargeObjectAllocation",
+    ]
+    groups: list[str] = []
+    for rt_key, label in [("net10", ".NET 10.0"), ("net8", ".NET 8.0")]:
+        allocs = [iget(mem, p, rt_key, AllocationCount=10)["alloc"] or 1 for p in patterns]
+        heights = _bar_heights([float(a) for a in allocs])
+        bars = []
+        for p, h, a in zip(patterns, heights, allocs):
+            css = "wc" if p == "MemoryPressureScenario" else "elsa" if p == "LargeObjectAllocation" else "wf"
+            bars.append(
+                f'        <div class="perf-vchart-bar"><div class="perf-vchart-val">{fmt_internal_alloc(a)}</div>'
+                f'<div class="perf-vchart-fill {css}" style="height: {h:.0f}%;"></div></div>'
+            )
+        groups.append(
+            f'    <div class="perf-vchart-group">\n'
+            f"      <div class=\"perf-vchart-bars\">\n" + "\n".join(bars) + "\n"
+            f"      </div>\n"
+            f'      <div class="perf-vchart-group-label">{label}</div>\n'
+            f"    </div>"
+        )
+    return '    <div class="perf-vchart-divider"></div>\n'.join(groups)
+
+
+def _internal_conc_vchart_inner(conc: dict) -> str:
+    configs = [
+        ("net10", ".NET 10.0", 8, 5),
+        ("net10", ".NET 10.0", 16, 5),
+        ("net8", ".NET 8.0", 8, 5),
+        ("net8", ".NET 8.0", 16, 5),
+        ("net48", ".NET FX 4.8", 8, 5),
+        ("net48", ".NET FX 4.8", 16, 5),
+    ]
+    groups: list[str] = []
+    for rt_key, label, cw, opw in configs:
+        seq = iget(conc, "SequentialWorkflows", rt_key, ConcurrentWorkflowCount=cw, OperationsPerWorkflow=opw)
+        con = iget(conc, "ConcurrentWorkflows", rt_key, ConcurrentWorkflowCount=cw, OperationsPerWorkflow=opw)
+        seq_us, conc_us = seq["median_us"] or 1.0, con["median_us"] or 1.0
+        speed = seq_us / conc_us if conc_us else 0
+        bars, _ = _vchart_pair_bars(seq_us, conc_us)
+        groups.append(
+            f'    <div class="perf-vchart-group">\n'
+            f"      <div class=\"perf-vchart-bars\">\n{bars}\n"
+            f"      </div>\n"
+            f'      <div class="perf-vchart-group-label">{label} ({cw} wf, {speed:.1f}x)</div>\n'
+            f"    </div>"
+        )
+    return '    <div class="perf-vchart-divider"></div>\n'.join(groups)
+
+
+def conc_table_row(
+    bench: dict,
+    method: str,
+    cw: int,
+    opw: int,
+    *,
+    speed_method: str | None = None,
+) -> str:
+    m8 = iget(bench, method, "net8", ConcurrentWorkflowCount=cw, OperationsPerWorkflow=opw)
+    m10 = iget(bench, method, "net10", ConcurrentWorkflowCount=cw, OperationsPerWorkflow=opw)
+    m48 = iget(bench, method, "net48", ConcurrentWorkflowCount=cw, OperationsPerWorkflow=opw)
+    alloc = m8.get("alloc")
+    alloc_s = fmt_internal_alloc(alloc) if alloc is not None else "—"
+    speed = "—"
+    if speed_method:
+        seq = iget(bench, "SequentialWorkflows", "net8", ConcurrentWorkflowCount=cw, OperationsPerWorkflow=opw)
+        con = iget(bench, speed_method, "net8", ConcurrentWorkflowCount=cw, OperationsPerWorkflow=opw)
+        if seq["median_us"] and con["median_us"]:
+            speed = f"{seq['median_us'] / con['median_us']:.1f}x"
+    return (
+        f"| {method} | {fmt_internal_us(m8['median_us'])} | {fmt_internal_us(m10['median_us'])} | "
+        f"{fmt_internal_us(m48['median_us'])} | {alloc_s} | {speed} |"
+    )
+
+
+def persistence_row(bench: dict, method: str, *, op_count: int = 5) -> str:
+    kwargs: dict[str, int] = {"OperationCount": op_count}
+
+    def cell(rt: str) -> str:
+        return fmt_internal_us(iget(bench, method, rt, **kwargs)["median_us"])
+
+    m8 = iget(bench, method, "net8", **kwargs)
+    alloc = m8.get("alloc")
+    return (
+        f"| {method} | {cell('net8')} | {cell('net10')} | {cell('net48')} | "
+        f"{fmt_internal_alloc(alloc) if alloc is not None else '—'} |"
+    )
+
+
+def instances_row(bench: dict, method: str) -> str:
+    m8 = iget(bench, method, "net8")
+    m10 = iget(bench, method, "net10")
+    m48 = iget(bench, method, "net48")
+    return (
+        f"| {method} | {fmt_internal_us(m8['median_us'])} | {fmt_internal_us(m10['median_us'])} | "
+        f"{fmt_internal_us(m48['median_us'])} | {fmt_internal_alloc(m8.get('alloc'))} |"
+    )
+
+
 def op_row(bench: dict, label: str, method: str) -> str:
     m8, m10, m48 = iget(bench, method, "net8"), iget(bench, method, "net10"), iget(bench, method, "net48")
     alloc = m8.get("alloc")
@@ -605,6 +911,8 @@ def patch_internal_benchmarks(internal: dict) -> None:
     tp = internal["WorkflowThroughputBenchmark"]
     mem = internal["MemoryAllocationBenchmark"]
     conc = internal["ConcurrencyBenchmark"]
+    pers = internal["PersistenceBenchmark"]
+    inst = internal["InstancesBenchmark"]
 
     exec_table = "\n".join(
         [
@@ -795,8 +1103,338 @@ def patch_internal_benchmarks(internal: dict) -> None:
         count=1,
     )
 
+    conc8_table = "\n".join(
+        [
+            "| Pattern | .NET 8.0 | .NET 10.0 | .NET FX 4.8 | Memory (.NET 8) | Speedup |",
+            "|---------|----------|-----------|-------------|-----------------|---------|",
+            conc_table_row(conc, "SequentialWorkflows", 8, 5),
+            conc_table_row(conc, "ConcurrentWorkflows", 8, 5, speed_method="ConcurrentWorkflows"),
+            conc_table_row(conc, "ParallelWorkflows", 8, 5, speed_method="ConcurrentWorkflows"),
+        ]
+    )
+    conc16_table = "\n".join(
+        [
+            "| Pattern | .NET 8.0 | .NET 10.0 | .NET FX 4.8 | Memory (.NET 8) | Speedup |",
+            "|---------|----------|-----------|-------------|-----------------|---------|",
+            conc_table_row(conc, "SequentialWorkflows", 16, 5),
+            conc_table_row(conc, "ConcurrentWorkflows", 16, 5, speed_method="ConcurrentWorkflows"),
+        ]
+    )
+    conc25_table = "\n".join(
+        [
+            "| Pattern | .NET 8.0 | .NET 10.0 | .NET FX 4.8 | Memory (.NET 8) | Speedup |",
+            "|---------|----------|-----------|-------------|-----------------|---------|",
+            conc_table_row(conc, "SequentialWorkflows", 8, 25),
+            conc_table_row(conc, "ConcurrentWorkflows", 8, 25, speed_method="ConcurrentWorkflows"),
+        ]
+    )
+
+    text = re.sub(
+        r"### Scaling with 8 Workflows \(5 ops per workflow\)\n\n\| Pattern \|.*?\n(?:\|[^\n]+\n)+",
+        "### Scaling with 8 Workflows (5 ops per workflow)\n\n" + conc8_table + "\n",
+        text,
+        flags=re.DOTALL,
+        count=1,
+    )
+    text = re.sub(
+        r"### Scaling with 16 Workflows \(5 ops per workflow\)\n\n\| Pattern \|.*?\n(?:\|[^\n]+\n)+",
+        "### Scaling with 16 Workflows (5 ops per workflow)\n\n" + conc16_table + "\n",
+        text,
+        flags=re.DOTALL,
+        count=1,
+    )
+    text = re.sub(
+        r"### Scaling with 8 Workflows, 25 ops each\n\n\| Pattern \|.*?\n(?:\|[^\n]+\n)+",
+        "### Scaling with 8 Workflows, 25 ops each\n\n" + conc25_table + "\n",
+        text,
+        flags=re.DOTALL,
+        count=1,
+    )
+
+    seq8 = iget(conc, "SequentialWorkflows", "net10", ConcurrentWorkflowCount=8, OperationsPerWorkflow=5)
+    con8 = iget(conc, "ConcurrentWorkflows", "net10", ConcurrentWorkflowCount=8, OperationsPerWorkflow=5)
+    seq16 = iget(conc, "SequentialWorkflows", "net10", ConcurrentWorkflowCount=16, OperationsPerWorkflow=5)
+    con16 = iget(conc, "ConcurrentWorkflows", "net10", ConcurrentWorkflowCount=16, OperationsPerWorkflow=5)
+    seq25 = iget(conc, "SequentialWorkflows", "net10", ConcurrentWorkflowCount=8, OperationsPerWorkflow=25)
+    con25 = iget(conc, "ConcurrentWorkflows", "net10", ConcurrentWorkflowCount=8, OperationsPerWorkflow=25)
+    sp8 = seq8["median_us"] / con8["median_us"] if seq8["median_us"] and con8["median_us"] else 0
+    sp16 = seq16["median_us"] / con16["median_us"] if seq16["median_us"] and con16["median_us"] else 0
+    sp25 = seq25["median_us"] / con25["median_us"] if seq25["median_us"] and con25["median_us"] else 0
+    text = re.sub(
+        r"\| \*\*Concurrency Scaling\*\* \| [^\|]+ \|",
+        f"| **Concurrency Scaling** | Roughly linear ({sp8:.1f}x for 8 workers, {sp16:.1f}x for 16 workers) |",
+        text,
+        count=1,
+    )
+    text = re.sub(
+        r"8 workflows ≈8\.0x, 16 workflows ≈15\.9x vs sequential in this harness",
+        f"8 workflows ≈{sp8:.1f}x, 16 workflows ≈{sp16:.1f}x vs sequential in this harness",
+        text,
+        count=1,
+    )
+    text = re.sub(
+        r"Measured speedups land at 8\.0x for eight workflows and 15\.9x for sixteen",
+        f"Measured speedups land at {sp8:.1f}x for eight workflows and {sp16:.1f}x for sixteen",
+        text,
+        count=1,
+    )
+    text = re.sub(
+        r"eight concurrent workers still reach about 7\.8x versus sequential",
+        f"eight concurrent workers still reach about {sp25:.1f}x versus sequential",
+        text,
+        count=1,
+    )
+    text = re.sub(
+        r"scaling here is roughly linear \(8\.0x for 8 workers, 15\.9x for 16\)",
+        f"scaling here is roughly linear ({sp8:.1f}x for 8 workers, {sp16:.1f}x for 16)",
+        text,
+        count=1,
+    )
+
+    pers_table = "\n".join(
+        [
+            "| Operation | .NET 8.0 | .NET 10.0 | .NET FX 4.8 | Allocated (.NET 8) |",
+            "|-----------|----------|-----------|-------------|--------------------|",
+            persistence_row(pers, "SaveSnapshot"),
+            persistence_row(pers, "LoadSnapshot"),
+            persistence_row(pers, "ConditionalSave"),
+            persistence_row(pers, "WorkflowRunWithoutCheckpointing"),
+            persistence_row(pers, "WorkflowRunWithCheckpointing"),
+        ]
+    )
+    inst_table = "\n".join(
+        [
+            "| Scenario | .NET 8.0 | .NET 10.0 | .NET FX 4.8 | Allocated (.NET 8) |",
+            "|----------|----------|-----------|-------------|--------------------|",
+            instances_row(inst, "StartAndWaitInstance"),
+            instances_row(inst, "SignalWaitingInstance"),
+            instances_row(inst, "PublishSignalFanOut"),
+        ]
+    )
+    ck_ns = iget(pers, "SaveSnapshot", "net10", OperationCount=5)["median_us"]
+    text = re.sub(
+        r"\| \*\*Persistence snapshot ops\*\* \| [^\|]+ \|",
+        f"| **Persistence snapshot ops** | {fmt_internal_us(ck_ns)} median (in-memory provider, .NET 10) |",
+        text,
+        count=1,
+    )
+    inst_lo = min(
+        iget(inst, m, "net10")["median_us"]
+        for m in ("StartAndWaitInstance", "SignalWaitingInstance", "PublishSignalFanOut")
+    )
+    inst_hi = max(
+        iget(inst, m, "net10")["median_us"]
+        for m in ("StartAndWaitInstance", "SignalWaitingInstance", "PublishSignalFanOut")
+    )
+    text = re.sub(
+        r"\| \*\*Instances orchestration\*\* \| [^\|]+ \|",
+        f"| **Instances orchestration** | {fmt_internal_us(inst_lo)}–{fmt_internal_us(inst_hi)} median (.NET 10) |",
+        text,
+        count=1,
+    )
+
+    if "## Persistence and checkpointing" not in text:
+        marker = "## Optimization Recommendations"
+        insert = (
+            "## Persistence and checkpointing\n\n"
+            "In-memory persistence provider cost (median, 10 iterations per job):\n\n"
+            + pers_table
+            + "\n\n"
+            "**Notes**\n\n"
+            "- Snapshot save/load/conditional save stay in hundreds of nanoseconds on .NET 10 in this harness.\n"
+            "- Checkpointing after every operation multiplies wall time vs a plain run without checkpointing; "
+            "database-backed providers add network and serialization cost on top of these in-process numbers.\n\n"
+            "---\n\n"
+            "## Instances extension\n\n"
+            "Persistence-backed instance orchestration (median, 10 iterations per job):\n\n"
+            + inst_table
+            + "\n\n"
+            "**Notes**\n\n"
+            "- `SignalWaitingInstance` excludes wait-step setup from the timed region (same pattern as comparative untimed registration).\n"
+            "- `PublishSignalFanOut` resumes eight waiting instances from one published signal.\n\n"
+            "---\n\n"
+        )
+        text = text.replace(marker, insert + marker, 1)
+        text = text.replace(
+            "- [Concurrency Scaling](#concurrency-scaling)\n- [Optimization Recommendations]",
+            "- [Concurrency Scaling](#concurrency-scaling)\n"
+            "- [Persistence and checkpointing](#persistence-and-checkpointing)\n"
+            "- [Instances extension](#instances-extension)\n"
+            "- [Optimization Recommendations]",
+            1,
+        )
+    else:
+        block = (
+            "## Persistence and checkpointing\n\n"
+            "In-memory persistence provider cost (median, 10 iterations per job):\n\n"
+            + pers_table
+            + "\n\n"
+            "**Notes**\n\n"
+            "- Snapshot save/load/conditional save stay in hundreds of nanoseconds on .NET 10 in this harness.\n"
+            "- Checkpointing after every operation multiplies wall time vs a plain run without checkpointing; "
+            "database-backed providers add network and serialization cost on top of these in-process numbers.\n\n"
+            "---\n\n"
+            "## Instances extension\n\n"
+            "Persistence-backed instance orchestration (median, 10 iterations per job):\n\n"
+            + inst_table
+            + "\n\n"
+            "**Notes**\n\n"
+            "- `SignalWaitingInstance` excludes wait-step setup from the timed region (same pattern as comparative untimed registration).\n"
+            "- `PublishSignalFanOut` resumes eight waiting instances from one published signal.\n\n"
+            "---\n\n"
+        )
+        text = re.sub(
+            r"## Persistence and checkpointing\n\n.*?\n\n---\n\n## Instances extension\n\n.*?\n\n---\n\n",
+            block,
+            text,
+            flags=re.DOTALL,
+            count=1,
+        )
+
+    max_op = max(
+        iget(op, m, "net48")["median_us"] or 0
+        for m in (
+            "LoggingOperationExecution",
+            "ChainedOperationsExecution",
+            "OperationExceptionHandling",
+        )
+    )
+    text = re.sub(
+        r'<div class="perf-stat-value">[\d.]+μs</div>\s*\n\s*<div class="perf-stat-label">Max CPU-bound Op</div>',
+        f'<div class="perf-stat-value">{fmt_internal_us(max_op)}</div>\n    <div class="perf-stat-label">Max CPU-bound Op</div>',
+        text,
+        count=1,
+    )
+
+    text = patch_vchart_container(
+        text, "Operation Execution Times", _internal_op_vchart_inner(op)
+    )
+    text = patch_vchart_container(
+        text, "Custom Operation Throughput Scaling", _internal_tp_vchart_inner(tp)
+    )
+    tp50 = iget(tp, "SequentialCustomOperations", "net10", OperationCount=50)["median_us"]
+    text = re.sub(
+        r"50 custom ops finish under [^;]+;",
+        f"50 custom ops finish under {fmt_internal_us(tp50)} median;",
+        text,
+        count=1,
+    )
+    text = patch_vchart_container(
+        text, "Memory Allocation Patterns", _internal_mem_vchart_inner(mem)
+    )
+    text = patch_vchart_container(
+        text, "Concurrency Scaling (Sequential vs Concurrent Time)", _internal_conc_vchart_inner(conc)
+    )
+
     path.write_text(text, encoding="utf-8")
     print(f"Patched {path}")
+
+
+def patch_performance_internal(internal: dict) -> None:
+    path = ROOT / "docs" / "performance" / "performance.md"
+    text = path.read_text(encoding="utf-8")
+    op = internal["OperationPerformanceBenchmark"]
+    tp = internal["WorkflowThroughputBenchmark"]
+    mem = internal["MemoryAllocationBenchmark"]
+    conc = internal["ConcurrencyBenchmark"]
+    pers = internal["PersistenceBenchmark"]
+    inst = internal["InstancesBenchmark"]
+
+    exec_methods = [
+        "LoggingOperationExecution",
+        "ConditionalOperationFalse",
+        "ConditionalOperationTrue",
+        "CustomOperationExecution",
+        "DelegateOperationExecution",
+        "ActionOperationExecution",
+        "ForEachOperationSmallCollection",
+        "ForEachOperationLargeCollection",
+        "OperationWithRestoration",
+        "OperationDataManipulation",
+        "ChainedOperationsExecution",
+        "OperationExceptionHandling",
+    ]
+
+    def op_exec_range(rt: str) -> str:
+        vals = [iget(op, m, rt)["median_us"] for m in exec_methods]
+        vals = [v for v in vals if v]
+        return f"{fmt_internal_us(min(vals))}–{fmt_internal_us(max(vals))}" if vals else "—"
+
+    tp8_lo = iget(tp, "SequentialCustomOperations", "net8", OperationCount=1)["median_us"]
+    tp8_hi = iget(tp, "SequentialCustomOperations", "net8", OperationCount=50)["median_us"]
+    sp8 = (
+        iget(conc, "SequentialWorkflows", "net8", ConcurrentWorkflowCount=8, OperationsPerWorkflow=5)["median_us"]
+        / iget(conc, "ConcurrentWorkflows", "net8", ConcurrentWorkflowCount=8, OperationsPerWorkflow=5)["median_us"]
+    )
+    sp16 = (
+        iget(conc, "SequentialWorkflows", "net8", ConcurrentWorkflowCount=16, OperationsPerWorkflow=5)["median_us"]
+        / iget(conc, "ConcurrentWorkflows", "net8", ConcurrentWorkflowCount=16, OperationsPerWorkflow=5)["median_us"]
+    )
+    sp8_10 = (
+        iget(conc, "SequentialWorkflows", "net10", ConcurrentWorkflowCount=8, OperationsPerWorkflow=5)["median_us"]
+        / iget(conc, "ConcurrentWorkflows", "net10", ConcurrentWorkflowCount=8, OperationsPerWorkflow=5)["median_us"]
+    )
+    sp16_10 = (
+        iget(conc, "SequentialWorkflows", "net10", ConcurrentWorkflowCount=16, OperationsPerWorkflow=5)["median_us"]
+        / iget(conc, "ConcurrentWorkflows", "net10", ConcurrentWorkflowCount=16, OperationsPerWorkflow=5)["median_us"]
+    )
+    sp8_48 = (
+        iget(conc, "SequentialWorkflows", "net48", ConcurrentWorkflowCount=8, OperationsPerWorkflow=5)["median_us"]
+        / iget(conc, "ConcurrentWorkflows", "net48", ConcurrentWorkflowCount=8, OperationsPerWorkflow=5)["median_us"]
+    )
+    sp16_48 = (
+        iget(conc, "SequentialWorkflows", "net48", ConcurrentWorkflowCount=16, OperationsPerWorkflow=5)["median_us"]
+        / iget(conc, "ConcurrentWorkflows", "net48", ConcurrentWorkflowCount=16, OperationsPerWorkflow=5)["median_us"]
+    )
+    mem_b = iget(mem, "MinimalAllocationWorkflow", "net8", AllocationCount=10)["alloc"]
+    internal_table = "\n".join(
+        [
+            "| Metric | .NET 8.0 | .NET 10.0 | .NET FX 4.8 |",
+            "|--------|----------|-----------|-------------|",
+            f"| **Operation Execution** | {op_exec_range('net8')} median | {op_exec_range('net10')} median | {op_exec_range('net48')} median |",
+            f"| **Operation Creation** | {fmt_internal_us(iget(op, 'CustomOperationCreation', 'net8')['median_us'])} median | "
+            f"{fmt_internal_us(iget(op, 'CustomOperationCreation', 'net10')['median_us'])} median | "
+            f"{fmt_internal_us(iget(op, 'CustomOperationCreation', 'net48')['median_us'])} median |",
+            f"| **Workflow Throughput** | {fmt_internal_us(tp8_lo)}–{fmt_internal_us(tp8_hi)} (custom, 1–50 ops) | "
+            f"{fmt_internal_us(iget(tp, 'SequentialCustomOperations', 'net10', OperationCount=1)['median_us'])}–"
+            f"{fmt_internal_us(iget(tp, 'SequentialCustomOperations', 'net10', OperationCount=50)['median_us'])} (custom, 1–50 ops) | "
+            f"{fmt_internal_us(iget(tp, 'SequentialCustomOperations', 'net48', OperationCount=1)['median_us'])}–"
+            f"{fmt_internal_us(iget(tp, 'SequentialCustomOperations', 'net48', OperationCount=50)['median_us'])} (1–50 ops) |",
+            f"| **Memory Baseline** | {fmt_internal_alloc(mem_b)} (constant) | "
+            f"{fmt_internal_alloc(iget(mem, 'MinimalAllocationWorkflow', 'net10', AllocationCount=10)['alloc'])} (constant) | N/A‡ |",
+            f"| **Concurrent Scaling** | {sp8:.1f}x (8 wf), {sp16:.1f}x (16 wf) | {sp8_10:.1f}x (8 wf), {sp16_10:.1f}x (16 wf) | "
+            f"{sp8_48:.1f}x (8 wf), {sp16_48:.1f}x (16 wf) |",
+            f"| **Persistence (snapshot)** | {fmt_internal_us(iget(pers, 'SaveSnapshot', 'net8', OperationCount=5)['median_us'])} save median | "
+            f"{fmt_internal_us(iget(pers, 'SaveSnapshot', 'net10', OperationCount=5)['median_us'])} save median | "
+            f"{fmt_internal_us(iget(pers, 'SaveSnapshot', 'net48', OperationCount=5)['median_us'])} save median |",
+            f"| **Instances (start+wait)** | {fmt_internal_us(iget(inst, 'StartAndWaitInstance', 'net8')['median_us'])} | "
+            f"{fmt_internal_us(iget(inst, 'StartAndWaitInstance', 'net10')['median_us'])} | "
+            f"{fmt_internal_us(iget(inst, 'StartAndWaitInstance', 'net48')['median_us'])} |",
+        ]
+    )
+    text = re.sub(
+        r"\| Metric \| \.NET 8\.0 \| \.NET 10\.0 \| \.NET FX 4\.8 \|\n\|[-\| ]+\n(?:\|[^\n]+\n)+",
+        internal_table + "\n",
+        text,
+        count=1,
+    )
+    text = text.replace(
+        "For operation-by-operation results, throughput scaling, memory patterns, and concurrency charts, see [Internal Benchmarks](internal-benchmarks.md).",
+        "For operation-by-operation results, throughput scaling, memory patterns, concurrency, persistence, and instances charts, see [Internal Benchmarks](internal-benchmarks.md).",
+    )
+    path.write_text(text, encoding="utf-8")
+    print("Patched docs/performance/performance.md internal table")
+
+    bench_readme = ROOT / "src/benchmarks/WorkflowForge.Benchmarks/README.md"
+    br = bench_readme.read_text(encoding="utf-8")
+    ck = fmt_internal_us(iget(pers, "SaveSnapshot", "net10", OperationCount=5)["median_us"])
+    br = re.sub(
+        r"No published medians yet; these classes were added after the September 2026 run and first appear in the next published run\.",
+        f"Published medians (December 2026 run, 10 iterations per job): snapshot ops ~{ck} on .NET 10; "
+        f"see [Internal Benchmarks](../../../docs/performance/internal-benchmarks.md).",
+        br,
+    )
+    bench_readme.write_text(br, encoding="utf-8")
 
 
 def sync_summaries(comp: dict) -> None:
@@ -840,8 +1478,14 @@ def sync_summaries(comp: dict) -> None:
         ("13x-583x", f"{band_speed.replace('–', '-')}x"),
         ("9–583x", f"{band_speed.replace('–', '-')}x"),
         ("9-583x", f"{band_speed.replace('–', '-')}x"),
+        ("2-583x", f"{band_speed.replace('–', '-')}x"),
+        ("About 1-533x", f"About {band_mem.replace('–', '-')}x"),
+        ("2–583×", f"{band_speed}×"),
+        ("2-583×", f"{band_speed.replace('–', '-')}×"),
         ("2–584×", f"{band_speed}×"),
         ("2-584×", f"{band_speed.replace('–', '-')}×"),
+        ("1–533×", f"{band_mem}×"),
+        ("1-533×", f"{band_mem.replace('–', '-')}×"),
         ("2–584x", f"{band_speed.replace('–', '-')}x"),
         ("2-584x", f"{band_speed.replace('–', '-')}x"),
         ("6-575×", f"{band_mem}×"),
@@ -859,6 +1503,25 @@ def sync_summaries(comp: dict) -> None:
         ("(50 iterations each)", "(10 iterations per job)"),
         ("305–511×", f"{ratio_x(s9['net8']['wf_us'], s9['net8']['wc_us'])}–{ratio_x(s9['net10']['wf_us'], s9['net10']['elsa_us'])}×"),
     ]
+
+    comparative_readme_patch = [
+        (
+            r"\*\*Last updated:\*\* September 2026 \(results from the 2\.2\.0 release run; 2\.3\.0 numbers publish after the 2\.3\.0 release run\)",
+            f"**Last updated:** {BENCHMARK_DATA_MONTH} (2.3.0 publish run; 10 iterations per job)",
+        ),
+        (
+            r"\*\*Last updated:\*\* [^\n]+",
+            f"**Last updated:** {BENCHMARK_DATA_MONTH} (2.3.0 publish run; 10 iterations per job)",
+        ),
+    ]
+    cr_path = ROOT / "src/benchmarks/WorkflowForge.Benchmarks.Comparative/README.md"
+    cr_text = cr_path.read_text(encoding="utf-8")
+    for pattern, repl in comparative_readme_patch:
+        cr_text, n = re.subn(pattern, repl, cr_text, count=1)
+        if n:
+            break
+    cr_path.write_text(cr_text, encoding="utf-8")
+    print("Synced src/benchmarks/WorkflowForge.Benchmarks.Comparative/README.md")
 
     for rel in [
         "README.md",
@@ -932,6 +1595,39 @@ def sync_summaries(comp: dict) -> None:
         f"Shortest median: **{fmt_us(s7_net48)}** (creation overhead, .NET FX 4.8)",
         pt,
     )
+    pt = re.sub(
+        r"\*\*Last Updated\*\*: [^\n]+",
+        f"**Last Updated**: {BENCHMARK_RUN_DATE} (2.3.0 benchmark publish)",
+        pt,
+        count=1,
+    )
+    pt = re.sub(
+        r"2\.3\.0 numbers will be published after the 2\.3\.0 release run[^\n]*\n?",
+        "",
+        pt,
+    )
+    pt = re.sub(
+        r"\*\*Version\*\*: 2\.2\.0 \(results measured on the 2\.2\.0 release[^\n]+\n",
+        f"**Version**: 2.3.0 (results measured on the 2.3.0 release; see [Version History](#version-history))\n",
+        pt,
+        count=1,
+    )
+    version_23 = (
+        f"### Version 2.3.0 ({BENCHMARK_DATA_MONTH})\n\n"
+        "- Refreshed competitive and internal benchmark documentation from December 2026 BenchmarkDotNet runs "
+        "(10 iterations per job), including Persistence and Instances internal suites.\n"
+        "- Aligned comparative timed regions: WorkflowForge arms register foundries and operations in untimed setup, "
+        "matching Workflow Core and Elsa.\n"
+        "- Relabelled Scenario 9 from \"State Machine\" to \"State Transitions\" (counted transition loop, not branching).\n\n"
+    )
+    pt = re.sub(
+        r"### Version 2\.3\.0 \(in progress\)\n\n.*?(?=### Version 2\.2\.0)",
+        version_23,
+        pt,
+        flags=re.DOTALL,
+    )
+    if "### Version 2.3.0 (in progress)" in pt:
+        pt = pt.replace("### Version 2.3.0 (in progress)\n\n", version_23, 1)
     if "### Version 2.2.0" not in pt:
         pt = pt.replace(
             "### Version 2.1.2 (July 2026)",
@@ -981,6 +1677,20 @@ def sync_summaries(comp: dict) -> None:
         count=1,
     )
     pt = patch_state_machine_vcharts(pt, s9)
+    harness_block = (
+        "> **2.3.0 harness note.** The comparative harness registers foundries and operations in **untimed\n"
+        "> setup** for every arm (WorkflowForge, Workflow Core, Elsa). The tables below report the **December\n"
+        "> 2026 / 2.3.0** BenchmarkDotNet publish (10 iterations per job). Ratios vs older September 2026\n"
+        "> snapshots are not comparable where that timing alignment changed."
+    )
+    pt = re.sub(
+        r"> \*\*2\.3\.0 harness note\.\*\*.*?>\s*medians for the execution scenarios\.[^\n]*\n",
+        harness_block + "\n",
+        pt,
+        flags=re.DOTALL,
+        count=1,
+    )
+
     perf.write_text(pt, encoding="utf-8")
     print("Synced docs/performance/performance.md")
 
@@ -1019,37 +1729,40 @@ def sync_summaries(comp: dict) -> None:
 
     idx = (ROOT / "docs/index.md").read_text(encoding="utf-8")
     idx = re.sub(
-        r'<div class="perf-stat-value">584x</div>',
-        f'<div class="perf-stat-value">{mmax}x</div>',
+        r'(<div class="perf-stat-value">)[^<]+(</div>\s*\n\s*<div class="perf-stat-label">Faster \(State Transitions\))',
+        rf"\g<1>{peak_elsa_sm}x\g<2>",
         idx,
+        count=1,
     )
-    # Anchor is value-agnostic: the stat is the minimum execution time, and the
-    # current CSV value is substituted on every run.
     idx = re.sub(
-        r'<div class="perf-stat-value">[\d.]+μs</div>',
-        f'<div class="perf-stat-value">{fmt_us(comp["scenarios"]["7"]["canonical"]["net10"]["wf_us"])}</div>',
+        r'(<div class="perf-stat-value">)[^<]+(</div>\s*\n\s*<div class="perf-stat-label">Less Memory)',
+        rf"\g<1>{mmax}x\g<2>",
         idx,
+        count=1,
+    )
+    idx = re.sub(
+        r'<div class="perf-stat-value">[\d.]+μs</div>\s*\n\s*<div class="perf-stat-label">Min Execution',
+        f'<div class="perf-stat-value">{fmt_us(comp["scenarios"]["7"]["canonical"]["net10"]["wf_us"])}</div>\n'
+        f'    <div class="perf-stat-label">Min Execution',
+        idx,
+        count=1,
     )
     for rt_key, rt_label in [("net10", ".NET 10.0"), ("net8", ".NET 8.0"), ("net48", ".NET FX 4.8")]:
         c9 = s9[rt_key]
-        wc_r = ratio_x(c9["wc_us"], c9["wf_us"]) if c9["wc_us"] else "0"
-        el_r = ratio_x(c9["elsa_us"], c9["wf_us"]) if c9.get("elsa_us") else "0"
+        wc_r = ratio_x(c9["wf_us"], c9["wc_us"]) if c9["wc_us"] and c9["wf_us"] else "N/A"
+        el_cell = (
+            f"{ratio_x(c9['wf_us'], c9['elsa_us'])}x faster"
+            if c9.get("elsa_us") and c9["wf_us"]
+            else "N/A†"
+        )
         mem_r = ex.mem_range(c9["wf_alloc"], c9["wc_alloc"], c9.get("elsa_alloc"))
-        old = (
-            f"| {rt_label} | **State Transitions** | 289x faster | 584x faster | 44-250x less |"
-            if rt_key == "net10"
-            else f"| {rt_label} | **State Transitions** | 231x faster | 556x faster | 45-252x less |"
-            if rt_key == "net8"
-            else f"| {rt_label} | **State Transitions** | 272x faster | N/A† | 54x less |"
+        new = f"| {rt_label} | **State Transitions** | {wc_r}x faster | {el_cell} | {mem_r} less |"
+        idx = re.sub(
+            rf"\| {re.escape(rt_label)} \| \*\*State Transitions\*\* \|[^\n]+",
+            new.rstrip(),
+            idx,
+            count=1,
         )
-        new = (
-            f"| {rt_label} | **State Transitions** | {wc_r}x faster | {el_r}x faster | {mem_r} less |"
-            if rt_key != "net48"
-            else f"| {rt_label} | **State Transitions** | {wc_r}x faster | N/A† | {mem_r} less |"
-        )
-        if rt_key == "net48":
-            new = f"| {rt_label} | **State Transitions** | {wc_r}x faster | N/A† | {mem_r} less |"
-        idx = idx.replace(old, new)
 
     c5_10 = s5["net10"]
     idx = re.sub(
@@ -1097,6 +1810,7 @@ def main() -> None:
     payload = json.loads(JSON_PATH.read_text(encoding="utf-8"))
     patch_competitive_analysis(payload["comparative"])
     patch_internal_benchmarks(payload["internal"])
+    patch_performance_internal(payload["internal"])
     sync_summaries(payload["comparative"])
 
 

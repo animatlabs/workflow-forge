@@ -16,6 +16,9 @@ RUNTIME_NET10 = ".NET 10.0"
 RUNTIME_NET8 = ".NET 8.0"
 RUNTIME_NET48 = ".NET Framework 4.8"
 
+# Describes the BenchmarkDotNet run stamped into generated markdown (not repo package version).
+BENCHMARK_RUN_LABEL = "December 2026 run"
+
 CANONICAL = {
     1: {"OperationCount": 10},
     2: {"OperationCount": 10},
@@ -245,12 +248,28 @@ def mem_range(wf: int | None, wc: int | None, elsa: int | None) -> str:
     return f"{_format_ratio(lo)}-{_format_ratio(hi)}x"
 
 
+def _pick_newest_csv(matches: list[Path]) -> Path:
+    """When multiple BDN exports share a suffix, use the newest file (mtime, then ctime)."""
+    if len(matches) == 1:
+        return matches[0]
+
+    def sort_key(p: Path) -> tuple[float, float, str]:
+        st = p.stat()
+        return (st.st_mtime, st.st_ctime, p.name)
+
+    chosen = max(matches, key=sort_key)
+    return chosen
+
+
 def load_scenario_rows(n: int) -> list[dict[str, str]]:
     pattern = f"*Scenario{n}Benchmark-report.csv"
     matches = list(ARTIFACTS.glob(pattern))
     if not matches:
         raise FileNotFoundError(f"Missing CSV for scenario {n}: {pattern}")
-    return load_csv(matches[0])
+    path = _pick_newest_csv(matches)
+    if len(matches) > 1:
+        print(f"extract: scenario {n}: using newest of {len(matches)} CSVs -> {path.name}")
+    return load_csv(path)
 
 
 def extract_comparative() -> dict[str, Any]:
@@ -413,7 +432,7 @@ def render_benchmark_data_md(comp: dict[str, Any]) -> str:
             "",
             "---",
             "",
-            f"**Summary bands (all measured scenarios; delay-heavy 10/12 excluded from speed band math, September 2026 run):** "
+            f"**Summary bands (all measured scenarios; delay-heavy 10/12 excluded from speed band math, {BENCHMARK_RUN_LABEL}):** "
             f"**{smin}–{smax}x** faster execution; **{mmin}–{mmax}x** lower allocation vs Workflow Core/Elsa.",
             "",
             "- Results captured on Windows 11 (25H2), Intel i7-1185G7, BenchmarkDotNet v0.15.8, **10 iterations** per job.",
@@ -429,7 +448,10 @@ def parse_internal_csv(name: str) -> list[dict[str, str]]:
     matches = list(ARTIFACTS.glob(f"*{name}-report.csv"))
     if not matches:
         raise FileNotFoundError(name)
-    return load_csv(matches[0])
+    path = _pick_newest_csv(matches)
+    if len(matches) > 1:
+        print(f"extract: {name}: using newest of {len(matches)} CSVs -> {path.name}")
+    return load_csv(path)
 
 
 def _internal_row_key(row: dict[str, str]) -> str:
@@ -452,6 +474,8 @@ def extract_internal() -> dict[str, Any]:
         "WorkflowThroughputBenchmark",
         "MemoryAllocationBenchmark",
         "ConcurrencyBenchmark",
+        "PersistenceBenchmark",
+        "InstancesBenchmark",
     ]
     out: dict[str, Any] = {}
     for bn in benchmarks:

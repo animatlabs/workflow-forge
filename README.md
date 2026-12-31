@@ -18,7 +18,7 @@ Workflow orchestration for .NET. The core package has no dependencies. Benchmark
 **License**: MIT  
 **Compatibility**: .NET Standard 2.0
 
-Against Workflow Core and Elsa, published runs hit **2-583×** faster execution and **1-533×** lower allocation in covered scenarios. [Internal metrics](docs/performance/performance.md) and [competitive methodology](docs/performance/competitive-analysis.md) live in the docs.
+Against Workflow Core and Elsa, published runs hit **1-785×** faster execution and **1-1633×** lower allocation in covered scenarios. [Internal metrics](docs/performance/performance.md) and [competitive methodology](docs/performance/competitive-analysis.md) live in the docs.
 
 ---
 
@@ -182,19 +182,19 @@ Details: [Architecture](docs/architecture/overview.md)
 
 | Runtime | WorkflowForge | Workflow Core | Elsa |
 |---------|---------------|---------------|------|
-| .NET 10.0 | 59.3μs | 17133μs (289x) | 34627μs (584x) |
-| .NET 8.0 | 59.7μs | 13798μs (231x) | 33184μs (556x) |
-| .NET FX 4.8 | 55.9μs | 15166μs (272x) | N/A |
+| .NET 10.0 | 57.9μs | 11032μs (191x) | 38516μs (665x) |
+| .NET 8.0 | 50.0μs | 9053μs (181x) | 39287μs (786x) |
+| .NET FX 4.8 | 65.5μs | 8424μs (129x) | N/A |
 
 **Sequential workflow** (10 operations):
 
 | Runtime | WorkflowForge | Workflow Core | Elsa |
 |---------|---------------|---------------|------|
-| .NET 10.0 | 119μs | 7074μs (60-186x) | 22028μs |
-| .NET 8.0 | 127μs | 5661μs (45-144x) | 18257μs |
-| .NET FX 4.8 | 110μs | 5896μs (54x) | N/A |
+| .NET 10.0 | 115μs | 6177μs (54-231x) | 26550μs |
+| .NET 8.0 | 128μs | 4018μs (31-177x) | 22635μs |
+| .NET FX 4.8 | 116μs | 3460μs (30x) | N/A |
 
-On **.NET 10.0**, state transitions vs. Elsa reaches **584×**. For internal latency, throughput, and allocation, see [Performance](docs/performance/performance.md). The full competitive set is in [Competitive analysis](docs/performance/competitive-analysis.md).
+On **.NET 10.0**, state transitions vs. Elsa reaches **665×**. For internal latency, throughput, and allocation, see [Performance](docs/performance/performance.md). The full competitive set is in [Competitive analysis](docs/performance/competitive-analysis.md).
 
 ---
 

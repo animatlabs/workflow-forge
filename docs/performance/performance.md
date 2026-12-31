@@ -7,11 +7,11 @@ description: "Performance overview and benchmarks: comparative speedups and allo
 
 Where WorkflowForge sits on BenchmarkDotNet runs: internal numbers, comparisons, targets, and tuning notes.
 
-**Version**: 2.2.0 (results measured on the 2.2.0 release; see [Version History](#version-history))  
+**Version**: 2.3.0 (results measured on the 2.3.0 release; see [Version History](#version-history))
 **Test System**: Windows 11 (25H2), Intel 11th Gen i7-1185G7, .NET SDK 10.0.103  
 **Runtimes**: .NET 10.0.3, .NET 8.0.24, .NET Framework 4.8.1  
 **BenchmarkDotNet**: v0.15.8, 10 iterations per job  
-**Last Updated**: 14 September 2026 (2.2.0 hot-path release). 2.3.0 numbers will be published after the 2.3.0 release run; benchmarks are run locally per [RELEASING](../RELEASING.md).
+**Last Updated**: December 30, 2026 (2.3.0 benchmark publish)
 
 > **Reading the 2.1.0 → 2.2.0 deltas.** Several numbers below moved by 10–1000x since the last
 > published run. Before treating that as a real speedup (or a regression, where a competitive
@@ -33,11 +33,10 @@ Where WorkflowForge sits on BenchmarkDotNet runs: internal numbers, comparisons,
 >    from 2.1.0, which is the control for "did real throughput change": it didn't move, because that
 >    ratio cancels out most harness noise on its own.
 >
-> **2.3.0 harness note.** After the 2.2.0 run, the comparative harness was aligned again: the
-> WorkflowForge arms used to create their foundry and register operations *inside* the timed
-> region while Workflow Core registered its definitions in untimed setup. That setup now sits in
-> untimed setup for every arm, so the next published run will show slightly lower WorkflowForge
-> medians for the execution scenarios. The tables below still report the 2.2.0 run as measured.
+> **2.3.0 harness note.** The comparative harness registers foundries and operations in **untimed
+> setup** for every arm (WorkflowForge, Workflow Core, Elsa). The tables below report the **December
+> 2026 / 2.3.0** BenchmarkDotNet publish (10 iterations per job). Ratios vs older September 2026
+> snapshots are not comparable where that timing alignment changed.
 
 ---
 
@@ -64,12 +63,12 @@ The engine optimizes for **low-latency in-process orchestration**:
 - **Property bag data flow**: no per-step serialization or reflection on that path.
 - **No host-owned worker pool**: parallelism is explicit (`ForEachWorkflowOperation`, your schedulers).
 
-On .NET 10, 8, and .NET Framework 4.8 the comparative harness reports **2-583x faster wall times** and **1–533x lower allocations** than Workflow Core and Elsa for the scripted scenarios we mirrored. Ratios are tied to those scripts and hardware, not every app.
+On .NET 10, 8, and .NET Framework 4.8 the comparative harness reports **1-785x faster wall times** and **1–533x lower allocations** than Workflow Core and Elsa for the scripted scenarios we mirrored. Ratios are tied to those scripts and hardware, not every app.
 
 {% if site.url %}
 <div class="perf-stats">
   <div class="perf-stat">
-    <div class="perf-stat-value">584x</div>
+    <div class="perf-stat-value">665x</div>
     <div class="perf-stat-label">Faster (State Transitions vs Elsa)</div>
   </div>
   <div class="perf-stat">
@@ -95,11 +94,13 @@ These internal benchmarks measure WorkflowForge in isolation across all three ru
 
 | Metric | .NET 8.0 | .NET 10.0 | .NET FX 4.8 |
 |--------|----------|-----------|-------------|
-| **Operation Execution** | 76ns–9.5μs median | 74ns–9.5μs median | 216ns–32μs median |
-| **Operation Creation** | ~51ns median | ~48ns median | ~60ns median |
-| **Workflow Throughput** | ~4–110μs (custom, 1–50 ops) | ~4–110μs (custom, 1–50 ops) | ~9–321μs (1–50 ops) |
-| **Memory Baseline** | 4.03KB (constant) | 4.03KB (constant) | N/A‡ |
-| **Concurrent Scaling** | 8.0x (8 wf), 15.9x (16 wf) | 8.0x (8 wf), 15.9x (16 wf) | 8.1x (8 wf), 16.2x (16 wf) |
+| **Operation Execution** | 75.8ns–92.7μs median | 71.2ns–94.2μs median | 300.4ns–347.4μs median |
+| **Operation Creation** | 48.2ns median | 47.6ns median | 64.2ns median |
+| **Workflow Throughput** | 5.1μs–107.7μs (custom, 1–50 ops) | 5.7μs–99.7μs (custom, 1–50 ops) | 11.3μs–327.1μs (1–50 ops) |
+| **Memory Baseline** | 4.09KB (constant) | 4.11KB (constant) | N/A‡ |
+| **Concurrent Scaling** | 8.0x (8 wf), 16.0x (16 wf) | 8.0x (8 wf), 16.0x (16 wf) | 8.0x (8 wf), 16.0x (16 wf) |
+| **Persistence (snapshot)** | 378.1ns save median | 305.0ns save median | 690.0ns save median |
+| **Instances (start+wait)** | 188.7μs | 108.5μs | 155.8μs |
 
 ‡ Allocation metrics were not captured for .NET Framework 4.8 in the published internal run; the cell is marked N/A rather than 0.
 
@@ -110,13 +111,13 @@ These internal benchmarks measure WorkflowForge in isolation across all three ru
 - The minimal-allocation workflow holds 4,126 B from 10 through 500 iterations.
 - Ordinary paths in this matrix stayed off Gen2.
 
-For operation-by-operation results, throughput scaling, memory patterns, and concurrency charts, see [Internal Benchmarks](internal-benchmarks.md).
+For operation-by-operation results, throughput scaling, memory patterns, concurrency, persistence, and instances charts, see [Internal Benchmarks](internal-benchmarks.md).
 
 ---
 
 ## Competitive Performance Summary
 
-WorkflowForge is run beside Workflow Core and Elsa on **twelve shared scenarios** (same script) on .NET 10.0, 8.0, and .NET Framework 4.8. Peak ratio in our log: **584x** wall time (state transitions vs Elsa, .NET 10.0). Shortest median: **6.90μs** (creation overhead, .NET FX 4.8). Aggregate bands from the tables: **2–583x** time, **1–533x** allocation.
+WorkflowForge is run beside Workflow Core and Elsa on **twelve shared scenarios** (same script) on .NET 10.0, 8.0, and .NET Framework 4.8. Peak ratio in our log: **665x** wall time (state transitions vs Elsa, .NET 10.0). Shortest median: **6.60μs** (creation overhead, .NET FX 4.8). Aggregate bands from the tables: **1–785x** time, **1–1633x** allocation.
 
 {% include benchmark-data.md %}
 
@@ -127,24 +128,24 @@ WorkflowForge is run beside Workflow Core and Elsa on **twelve shared scenarios*
   <div class="perf-vchart-container">
     <div class="perf-vchart-group">
       <div class="perf-vchart-bars">
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">59.3μs</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">17.1ms</div><div class="perf-vchart-fill wc" style="height: 91%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">34.6ms</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">57.9μs</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">11.0ms</div><div class="perf-vchart-fill wc" style="height: 84%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">38.5ms</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
       </div>
       <div class="perf-vchart-group-label">.NET 10.0</div>
     </div>    <div class="perf-vchart-divider"></div>
     <div class="perf-vchart-group">
       <div class="perf-vchart-bars">
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">59.7μs</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">13.8ms</div><div class="perf-vchart-fill wc" style="height: 88%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">33.2ms</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">50.0μs</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">9.1ms</div><div class="perf-vchart-fill wc" style="height: 81%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">39.3ms</div><div class="perf-vchart-fill elsa" style="height: 100%;"></div></div>
       </div>
       <div class="perf-vchart-group-label">.NET 8.0</div>
     </div>    <div class="perf-vchart-divider"></div>
     <div class="perf-vchart-group">
       <div class="perf-vchart-bars">
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">55.9μs</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
-        <div class="perf-vchart-bar"><div class="perf-vchart-val">15.2ms</div><div class="perf-vchart-fill wc" style="height: 100%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">65.5μs</div><div class="perf-vchart-fill wf" style="height: 15%;"></div></div>
+        <div class="perf-vchart-bar"><div class="perf-vchart-val">8.4ms</div><div class="perf-vchart-fill wc" style="height: 100%;"></div></div>
       </div>
       <div class="perf-vchart-group-label">.NET FX 4.8</div>
     </div>
@@ -273,12 +274,11 @@ BenchmarkDotNet writes output under `BenchmarkDotNet.Artifacts/results/`. Expect
 
 ## Version History
 
-### Version 2.3.0 (in progress)
+### Version 2.3.0 (December 2026)
 
-- Aligned comparative timed regions: WorkflowForge arms now register foundries and operations in untimed setup, matching Workflow Core and Elsa (published tables still report the 2.2.0 run).
-- Relabelled Scenario 9 from "State Machine" to "State Transitions": the scripted scenario is a counted transition loop, not a branching state machine.
-- Added internal Persistence and Instances benchmarks. Benchmarks run locally (see [Benchmark Methodology](#benchmark-methodology) and [RELEASING](../RELEASING.md)); there is no benchmarks CI lane.
-- 2.3.0 numbers will be published after the 2.3.0 release run.
+- Refreshed competitive and internal benchmark documentation from December 2026 BenchmarkDotNet runs (10 iterations per job), including Persistence and Instances internal suites.
+- Aligned comparative timed regions: WorkflowForge arms register foundries and operations in untimed setup, matching Workflow Core and Elsa.
+- Relabelled Scenario 9 from "State Machine" to "State Transitions" (counted transition loop, not branching).
 
 ### Version 2.2.0 (September 2026)
 

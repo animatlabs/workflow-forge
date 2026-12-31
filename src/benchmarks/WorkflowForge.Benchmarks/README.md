@@ -57,7 +57,7 @@ Instances extension cost (persistence-backed instance orchestration):
 - **SignalWaitingInstance** (external signal + resume; wait started in untimed iteration setup)
 - **PublishSignalFanOut** (one published signal resumed by 8 waiting instances)
 
-No published medians yet; these classes were added after the September 2026 run and first appear in the next published run.
+Published medians (December 2026 run, 10 iterations per job): snapshot ops ~305.0ns on .NET 10; see [Internal Benchmarks](../../../docs/performance/internal-benchmarks.md).
 
 ## Running
 

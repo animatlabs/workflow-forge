@@ -547,7 +547,7 @@ All operations are async-first:
 - Direct execution paths
 - No reflection in hot paths
 
-**Benchmarks (12 scenarios, .NET 10 / 8 / FX 4.8)**: about **2-583x** faster than the libraries we compared against, and **1-533x** less memory, depending on scenario and runtime.
+**Benchmarks (12 scenarios, .NET 10 / 8 / FX 4.8)**: about **1-785x** faster than the libraries we compared against, and **1-533x** less memory, depending on scenario and runtime.
 
 ---
 

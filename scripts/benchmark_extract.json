@@ -1,0 +1,3897 @@
+{
+  "comparative": {
+    "scenarios": {
+      "1": {
+        "canonical": {
+          "net10": {
+            "wf_us": 114.8,
+            "wc_us": 6176.7,
+            "elsa_us": 26550.3,
+            "wf_alloc": 13272,
+            "wc_alloc": 303464,
+            "elsa_alloc": 3295272
+          },
+          "net8": {
+            "wf_us": 127.9,
+            "wc_us": 4017.5,
+            "elsa_us": 22635.3,
+            "wf_alloc": 13272,
+            "wc_alloc": 313888,
+            "elsa_alloc": 3329744
+          },
+          "net48": {
+            "wf_us": 116.0,
+            "wc_us": 3460.1,
+            "elsa_us": null,
+            "wf_alloc": 40960,
+            "wc_alloc": 385024,
+            "elsa_alloc": null
+          }
+        },
+        "sweeps": {
+          "1": {
+            "wf": {
+              "us": 108.1,
+              "alloc": 2256
+            },
+            "wc": {
+              "us": 1024.0,
+              "alloc": 48576
+            },
+            "elsa": {
+              "us": 10892.9,
+              "alloc": 1528224
+            }
+          },
+          "5": {
+            "wf": {
+              "us": 119.0,
+              "alloc": 7152
+            },
+            "wc": {
+              "us": 2456.7,
+              "alloc": 166688
+            },
+            "elsa": {
+              "us": 16325.0,
+              "alloc": 2348800
+            }
+          },
+          "10": {
+            "wf": {
+              "us": 127.9,
+              "alloc": 13272
+            },
+            "wc": {
+              "us": 4017.5,
+              "alloc": 313888
+            },
+            "elsa": {
+              "us": 22635.3,
+              "alloc": 3329744
+            }
+          },
+          "25": {
+            "wf": {
+              "us": 212.9,
+              "alloc": 38352
+            },
+            "wc": {
+              "us": 8868.05,
+              "alloc": 748560
+            },
+            "elsa": {
+              "us": 39144.45,
+              "alloc": 6373104
+            }
+          },
+          "50": {
+            "wf": {
+              "us": 323.1,
+              "alloc": 68352
+            },
+            "wc": {
+              "us": 17259.9,
+              "alloc": 1476768
+            },
+            "elsa": {
+              "us": 63901.25,
+              "alloc": 11510968
+            }
+          }
+        }
+      },
+      "2": {
+        "canonical": {
+          "net10": {
+            "wf_us": 128.55,
+            "wc_us": 4848.3,
+            "elsa_us": 22383.45,
+            "wf_alloc": 13800,
+            "wc_alloc": 302416,
+            "elsa_alloc": 3332488
+          },
+          "net8": {
+            "wf_us": 137.05,
+            "wc_us": 4022.3,
+            "elsa_us": 20776.45,
+            "wf_alloc": 13800,
+            "wc_alloc": 313160,
+            "elsa_alloc": 3329184
+          },
+          "net48": {
+            "wf_us": 121.25,
+            "wc_us": 3508.25,
+            "elsa_us": null,
+            "wf_alloc": 49152,
+            "wc_alloc": 409600,
+            "elsa_alloc": null
+          }
+        },
+        "sweeps": {
+          "5": {
+            "wf": {
+              "us": 118.5,
+              "alloc": 7480
+            },
+            "wc": {
+              "us": 2399.3,
+              "alloc": 166824
+            },
+            "elsa": {
+              "us": 15420.25,
+              "alloc": 2348248
+            }
+          },
+          "10": {
+            "wf": {
+              "us": 137.05,
+              "alloc": 13800
+            },
+            "wc": {
+              "us": 4022.3,
+              "alloc": 313160
+            },
+            "elsa": {
+              "us": 20776.45,
+              "alloc": 3329184
+            }
+          },
+          "25": {
+            "wf": {
+              "us": 207.0,
+              "alloc": 35136
+            },
+            "wc": {
+              "us": 8820.6,
+              "alloc": 747112
+            },
+            "elsa": {
+              "us": 39999.55,
+              "alloc": 6375176
+            }
+          }
+        }
+      },
+      "3": {
+        "canonical": {
+          "net10": {
+            "wf_us": 134.4,
+            "wc_us": 4955.75,
+            "elsa_us": 21605.3,
+            "wf_alloc": 14616,
+            "wc_alloc": 303328,
+            "elsa_alloc": 3295288
+          },
+          "net8": {
+            "wf_us": 134.15,
+            "wc_us": 3937.1,
+            "elsa_us": 20057.55,
+            "wf_alloc": 14616,
+            "wc_alloc": 312336,
+            "elsa_alloc": 3330480
+          },
+          "net48": {
+            "wf_us": 103.15,
+            "wc_us": 3383.4,
+            "elsa_us": null,
+            "wf_alloc": 32768,
+            "wc_alloc": 393216,
+            "elsa_alloc": null
+          }
+        },
+        "sweeps": {
+          "10": {
+            "wf": {
+              "us": 134.15,
+              "alloc": 14616
+            },
+            "wc": {
+              "us": 3937.1,
+              "alloc": 312336
+            },
+            "elsa": {
+              "us": 20057.55,
+              "alloc": 3330480
+            }
+          },
+          "25": {
+            "wf": {
+              "us": 241.95,
+              "alloc": 36800
+            },
+            "wc": {
+              "us": 9116.0,
+              "alloc": 747400
+            },
+            "elsa": {
+              "us": 41345.3,
+              "alloc": 6373840
+            }
+          },
+          "50": {
+            "wf": {
+              "us": 367.2,
+              "alloc": 70200
+            },
+            "wc": {
+              "us": 17105.35,
+              "alloc": 1476712
+            },
+            "elsa": {
+              "us": 63756.3,
+              "alloc": 11508608
+            }
+          }
+        }
+      },
+      "4": {
+        "canonical": {
+          "net10": {
+            "wf_us": 317.1,
+            "wc_us": 20235.55,
+            "elsa_us": 60556.35,
+            "wf_alloc": 77736,
+            "wc_alloc": 1429376,
+            "elsa_alloc": 11450632
+          },
+          "net8": {
+            "wf_us": 301.1,
+            "wc_us": 17249.9,
+            "elsa_us": 63216.15,
+            "wf_alloc": 77736,
+            "wc_alloc": 1475144,
+            "elsa_alloc": 11559896
+          },
+          "net48": {
+            "wf_us": 302.45,
+            "wc_us": 16437.3,
+            "elsa_us": null,
+            "wf_alloc": 147456,
+            "wc_alloc": 1818624,
+            "elsa_alloc": null
+          }
+        },
+        "sweeps": {
+          "10": {
+            "wf": {
+              "us": 118.8,
+              "alloc": 15480
+            },
+            "wc": {
+              "us": 3915.7,
+              "alloc": 312128
+            },
+            "elsa": {
+              "us": 19967.5,
+              "alloc": 3353784
+            }
+          },
+          "50": {
+            "wf": {
+              "us": 301.1,
+              "alloc": 77736
+            },
+            "wc": {
+              "us": 17249.9,
+              "alloc": 1475144
+            },
+            "elsa": {
+              "us": 63216.15,
+              "alloc": 11559896
+            }
+          },
+          "100": {
+            "wf": {
+              "us": 457.4,
+              "alloc": 157888
+            },
+            "wc": {
+              "us": 41298.0,
+              "alloc": 2929760
+            },
+            "elsa": {
+              "us": 121482.9,
+              "alloc": 22165576
+            }
+          }
+        }
+      },
+      "5": {
+        "canonical": {
+          "net10": {
+            "wf_us": 284.45,
+            "wc_us": 31234.05,
+            "elsa_us": 102779.75,
+            "wf_alloc": 163560,
+            "wc_alloc": 2238536,
+            "elsa_alloc": 19923280
+          },
+          "net8": {
+            "wf_us": 271.2,
+            "wc_us": 29929.5,
+            "elsa_us": 113069.1,
+            "wf_alloc": 163440,
+            "wc_alloc": 2307216,
+            "elsa_alloc": 20043128
+          },
+          "net48": {
+            "wf_us": 153.5,
+            "wc_us": 23958.75,
+            "elsa_us": null,
+            "wf_alloc": 270336,
+            "wc_alloc": 2867200,
+            "elsa_alloc": null
+          }
+        },
+        "sweeps": {
+          "1": {
+            "wf": {
+              "us": 167.9,
+              "alloc": 21112
+            },
+            "wc": {
+              "us": 3839.95,
+              "alloc": 312216
+            },
+            "elsa": {
+              "us": 20870.45,
+              "alloc": 3344368
+            }
+          },
+          "4": {
+            "wf": {
+              "us": 217.6,
+              "alloc": 82072
+            },
+            "wc": {
+              "us": 15491.7,
+              "alloc": 1167456
+            },
+            "elsa": {
+              "us": 60265.7,
+              "alloc": 10490536
+            }
+          },
+          "8": {
+            "wf": {
+              "us": 271.2,
+              "alloc": 163440
+            },
+            "wc": {
+              "us": 29929.5,
+              "alloc": 2307216
+            },
+            "elsa": {
+              "us": 113069.1,
+              "alloc": 20043128
+            }
+          }
+        }
+      },
+      "6": {
+        "canonical": {
+          "net10": {
+            "wf_us": 66.15,
+            "wc_us": 1318.5,
+            "elsa_us": 8254.3,
+            "wf_alloc": 8280,
+            "wc_alloc": 58024,
+            "elsa_alloc": 1321008
+          },
+          "net8": {
+            "wf_us": 126.0,
+            "wc_us": 1060.6,
+            "elsa_us": 6975.05,
+            "wf_alloc": 11968,
+            "wc_alloc": 52376,
+            "elsa_alloc": 1354560
+          },
+          "net48": {
+            "wf_us": 86.2,
+            "wc_us": 6843.75,
+            "elsa_us": null,
+            "wf_alloc": 0,
+            "wc_alloc": 3506176,
+            "elsa_alloc": null
+          }
+        },
+        "sweeps": {}
+      },
+      "7": {
+        "canonical": {
+          "net10": {
+            "wf_us": 24.35,
+            "wc_us": 47.85,
+            "elsa_us": 871.5,
+            "wf_alloc": 4616,
+            "wc_alloc": 8800,
+            "elsa_alloc": 175688
+          },
+          "net8": {
+            "wf_us": 24.8,
+            "wc_us": 54.0,
+            "elsa_us": 888.9,
+            "wf_alloc": 4600,
+            "wc_alloc": 8784,
+            "elsa_alloc": 177560
+          },
+          "net48": {
+            "wf_us": 6.6,
+            "wc_us": 13.85,
+            "elsa_us": null,
+            "wf_alloc": 0,
+            "wc_alloc": 0,
+            "elsa_alloc": null
+          }
+        },
+        "sweeps": {}
+      },
+      "8": {
+        "canonical": {
+          "net10": {
+            "wf_us": 182.75,
+            "wc_us": null,
+            "elsa_us": 16011.15,
+            "wf_alloc": 4584,
+            "wc_alloc": null,
+            "elsa_alloc": 1183624
+          },
+          "net8": {
+            "wf_us": 169.6,
+            "wc_us": null,
+            "elsa_us": 16731.7,
+            "wf_alloc": 4632,
+            "wc_alloc": null,
+            "elsa_alloc": 1281712
+          },
+          "net48": {
+            "wf_us": 82.6,
+            "wc_us": null,
+            "elsa_us": null,
+            "wf_alloc": 0,
+            "wc_alloc": null,
+            "elsa_alloc": null
+          }
+        },
+        "sweeps": {}
+      },
+      "9": {
+        "canonical": {
+          "net10": {
+            "wf_us": 57.9,
+            "wc_us": 11031.65,
+            "elsa_us": 38516.05,
+            "wf_alloc": 14496,
+            "wc_alloc": 754768,
+            "elsa_alloc": 6337552
+          },
+          "net8": {
+            "wf_us": 50.0,
+            "wc_us": 9052.9,
+            "elsa_us": 39286.7,
+            "wf_alloc": 14496,
+            "wc_alloc": 778416,
+            "elsa_alloc": 6373784
+          },
+          "net48": {
+            "wf_us": 65.45,
+            "wc_us": 8423.5,
+            "elsa_us": null,
+            "wf_alloc": 0,
+            "wc_alloc": 974848,
+            "elsa_alloc": null
+          }
+        },
+        "sweeps": {
+          "5": {
+            "wf": {
+              "us": 34.45,
+              "alloc": 2512
+            },
+            "wc": {
+              "us": 3006.1,
+              "alloc": 199352
+            },
+            "elsa": {
+              "us": 18144.9,
+              "alloc": 2347768
+            }
+          },
+          "10": {
+            "wf": {
+              "us": 47.35,
+              "alloc": 4032
+            },
+            "wc": {
+              "us": 4424.5,
+              "alloc": 344072
+            },
+            "elsa": {
+              "us": 21771.0,
+              "alloc": 3328232
+            }
+          },
+          "25": {
+            "wf": {
+              "us": 50.0,
+              "alloc": 14496
+            },
+            "wc": {
+              "us": 9052.9,
+              "alloc": 778416
+            },
+            "elsa": {
+              "us": 39286.7,
+              "alloc": 6373784
+            }
+          }
+        }
+      },
+      "10": {
+        "canonical": {
+          "net10": {
+            "wf_us": 71511.9,
+            "wc_us": 70683.2,
+            "elsa_us": 84071.45,
+            "wf_alloc": 2304,
+            "wc_alloc": 196648,
+            "elsa_alloc": 2482040
+          },
+          "net8": {
+            "wf_us": 71867.25,
+            "wc_us": 70895.6,
+            "elsa_us": 83699.4,
+            "wf_alloc": 2328,
+            "wc_alloc": 204680,
+            "elsa_alloc": 2507880
+          },
+          "net48": {
+            "wf_us": 77094.9,
+            "wc_us": 76737.0,
+            "elsa_us": null,
+            "wf_alloc": 0,
+            "wc_alloc": 278528,
+            "elsa_alloc": null
+          }
+        },
+        "sweeps": {
+          "3 ops / 1ms": {
+            "wf": {
+              "us": 38720.6,
+              "alloc": 1760
+            },
+            "wc": {
+              "us": 39236.5,
+              "alloc": 145256
+            },
+            "elsa": {
+              "us": 51785.8,
+              "alloc": 2065032
+            }
+          },
+          "5 ops / 5ms": {
+            "wf": {
+              "us": 71867.25,
+              "alloc": 2328
+            },
+            "wc": {
+              "us": 70895.6,
+              "alloc": 204680
+            },
+            "elsa": {
+              "us": 83699.4,
+              "alloc": 2507880
+            }
+          }
+        }
+      },
+      "11": {
+        "canonical": {
+          "net10": {
+            "wf_us": 47.1,
+            "wc_us": 1976.4,
+            "elsa_us": 23089.7,
+            "wf_alloc": 2984,
+            "wc_alloc": 116888,
+            "elsa_alloc": 4874336
+          },
+          "net8": {
+            "wf_us": 45.9,
+            "wc_us": 1668.15,
+            "elsa_us": 27943.0,
+            "wf_alloc": 3216,
+            "wc_alloc": 118664,
+            "elsa_alloc": 4995784
+          },
+          "net48": {
+            "wf_us": 32.6,
+            "wc_us": 1347.15,
+            "elsa_us": null,
+            "wf_alloc": 0,
+            "wc_alloc": 163840,
+            "elsa_alloc": null
+          }
+        },
+        "sweeps": {
+          "4": {
+            "wf": {
+              "us": 40.75,
+              "alloc": 2688
+            },
+            "wc": {
+              "us": 1640.65,
+              "alloc": 84264
+            },
+            "elsa": {
+              "us": 14102.4,
+              "alloc": 2310880
+            }
+          },
+          "8": {
+            "wf": {
+              "us": 40.35,
+              "alloc": 2840
+            },
+            "wc": {
+              "us": 1709.45,
+              "alloc": 95664
+            },
+            "elsa": {
+              "us": 16335.25,
+              "alloc": 3166016
+            }
+          },
+          "16": {
+            "wf": {
+              "us": 45.9,
+              "alloc": 3216
+            },
+            "wc": {
+              "us": 1668.15,
+              "alloc": 118664
+            },
+            "elsa": {
+              "us": 27943.0,
+              "alloc": 4995784
+            }
+          }
+        }
+      },
+      "12": {
+        "canonical": {
+          "net10": {
+            "wf_us": 6930.35,
+            "wc_us": 8049.55,
+            "elsa_us": 18524.4,
+            "wf_alloc": 1688,
+            "wc_alloc": 50176,
+            "elsa_alloc": 1235680
+          },
+          "net8": {
+            "wf_us": 7603.6,
+            "wc_us": 7985.0,
+            "elsa_us": 20507.55,
+            "wf_alloc": 1688,
+            "wc_alloc": 43576,
+            "elsa_alloc": 1243552
+          },
+          "net48": {
+            "wf_us": 13183.5,
+            "wc_us": 13150.05,
+            "elsa_us": null,
+            "wf_alloc": 0,
+            "wc_alloc": 73728,
+            "elsa_alloc": null
+          }
+        },
+        "sweeps": {
+          "1ms": {
+            "wf": {
+              "us": 7603.6,
+              "alloc": 1688
+            },
+            "wc": {
+              "us": 7985.0,
+              "alloc": 43576
+            },
+            "elsa": {
+              "us": 20507.55,
+              "alloc": 1243552
+            }
+          },
+          "5ms": {
+            "wf": {
+              "us": 7784.75,
+              "alloc": 1688
+            },
+            "wc": {
+              "us": 7752.3,
+              "alloc": 43984
+            },
+            "elsa": {
+              "us": 20362.35,
+              "alloc": 1244112
+            }
+          }
+        }
+      }
+    },
+    "bands": {
+      "speed_min": 1.9650924024640657,
+      "speed_max": 785.7339999999999,
+      "mem_min": 1.9064124783362217,
+      "mem_max": 1633.490616621984
+    }
+  },
+  "internal": {
+    "OperationPerformanceBenchmark": {
+      "DelegateOperationExecution": {
+        "net10": {
+          "median_us": 1.51803,
+          "alloc": 552
+        },
+        "net8": {
+          "median_us": 1.4263299999999999,
+          "alloc": 552
+        },
+        "net48": {
+          "median_us": 4.40468,
+          "alloc": 1149
+        }
+      },
+      "ActionOperationExecution": {
+        "net10": {
+          "median_us": 1.46941,
+          "alloc": 584
+        },
+        "net8": {
+          "median_us": 1.49079,
+          "alloc": 584
+        },
+        "net48": {
+          "median_us": 4.74071,
+          "alloc": 1187
+        }
+      },
+      "CustomOperationExecution": {
+        "net10": {
+          "median_us": 1.30549,
+          "alloc": 391
+        },
+        "net8": {
+          "median_us": 1.29829,
+          "alloc": 392
+        },
+        "net48": {
+          "median_us": 4.0770100000000005,
+          "alloc": 853
+        }
+      },
+      "LoggingOperationExecution": {
+        "net10": {
+          "median_us": 0.07116,
+          "alloc": 136
+        },
+        "net8": {
+          "median_us": 0.07581,
+          "alloc": 136
+        },
+        "net48": {
+          "median_us": 0.30039,
+          "alloc": 217
+        }
+      },
+      "DelayOperationExecution": {
+        "net10": {
+          "median_us": 16043.014060000001,
+          "alloc": 752
+        },
+        "net8": {
+          "median_us": 16054.93594,
+          "alloc": 752
+        },
+        "net48": {
+          "median_us": 15860.575,
+          "alloc": 1280
+        }
+      },
+      "ConditionalOperationTrue": {
+        "net10": {
+          "median_us": 3.16075,
+          "alloc": 1312
+        },
+        "net8": {
+          "median_us": 3.80067,
+          "alloc": 1312
+        },
+        "net48": {
+          "median_us": 7.27208,
+          "alloc": 2249
+        }
+      },
+      "ConditionalOperationFalse": {
+        "net10": {
+          "median_us": 3.0517399999999997,
+          "alloc": 1368
+        },
+        "net8": {
+          "median_us": 3.1063400000000003,
+          "alloc": 1368
+        },
+        "net48": {
+          "median_us": 6.54153,
+          "alloc": 2305
+        }
+      },
+      "ForEachOperationSmallCollection": {
+        "net10": {
+          "median_us": 4.11675,
+          "alloc": 2924
+        },
+        "net8": {
+          "median_us": 4.51404,
+          "alloc": 2939
+        },
+        "net48": {
+          "median_us": 19.13648,
+          "alloc": 5017
+        }
+      },
+      "ForEachOperationLargeCollection": {
+        "net10": {
+          "median_us": 94.18939,
+          "alloc": 52543
+        },
+        "net8": {
+          "median_us": 92.71597,
+          "alloc": 54097
+        },
+        "net48": {
+          "median_us": 347.42874,
+          "alloc": 112524
+        }
+      },
+      "DelegateOperationCreation": {
+        "net10": {
+          "median_us": 0.04832,
+          "alloc": 56
+        },
+        "net8": {
+          "median_us": 0.049460000000000004,
+          "alloc": 56
+        },
+        "net48": {
+          "median_us": 0.06720999999999999,
+          "alloc": 56
+        }
+      },
+      "ActionOperationCreation": {
+        "net10": {
+          "median_us": 0.04961,
+          "alloc": 56
+        },
+        "net8": {
+          "median_us": 0.049,
+          "alloc": 56
+        },
+        "net48": {
+          "median_us": 0.07554000000000001,
+          "alloc": 56
+        }
+      },
+      "CustomOperationCreation": {
+        "net10": {
+          "median_us": 0.04757,
+          "alloc": 32
+        },
+        "net8": {
+          "median_us": 0.04819,
+          "alloc": 32
+        },
+        "net48": {
+          "median_us": 0.06422,
+          "alloc": 32
+        }
+      },
+      "OperationWithRestoration": {
+        "net10": {
+          "median_us": 2.10442,
+          "alloc": 568
+        },
+        "net8": {
+          "median_us": 2.1360799999999998,
+          "alloc": 568
+        },
+        "net48": {
+          "median_us": 8.223030000000001,
+          "alloc": 1223
+        }
+      },
+      "OperationDataManipulation": {
+        "net10": {
+          "median_us": 14.8252,
+          "alloc": 8509
+        },
+        "net8": {
+          "median_us": 39.77585,
+          "alloc": 8536
+        },
+        "net48": {
+          "median_us": 57.43829,
+          "alloc": 20997
+        }
+      },
+      "ChainedOperationsExecution": {
+        "net10": {
+          "median_us": 10.65913,
+          "alloc": 5476
+        },
+        "net8": {
+          "median_us": 28.7178,
+          "alloc": 5506
+        },
+        "net48": {
+          "median_us": 35.07156,
+          "alloc": 7854
+        }
+      },
+      "OperationExceptionHandling": {
+        "net10": {
+          "median_us": 16.48064,
+          "alloc": 2023
+        },
+        "net8": {
+          "median_us": 39.99098,
+          "alloc": 2560
+        },
+        "net48": {
+          "median_us": 45.90326,
+          "alloc": 3201
+        }
+      }
+    },
+    "WorkflowThroughputBenchmark": {
+      "SequentialDelegateOperations|OperationCount=1": {
+        "net10": {
+          "median_us": 15799.325,
+          "alloc": 4669
+        },
+        "net8": {
+          "median_us": 15841.139,
+          "alloc": 4659
+        },
+        "net48": {
+          "median_us": 15882.22,
+          "alloc": 6133
+        }
+      },
+      "SequentialCustomOperations|OperationCount=1": {
+        "net10": {
+          "median_us": 5.739,
+          "alloc": 3891
+        },
+        "net8": {
+          "median_us": 5.119,
+          "alloc": 3880
+        },
+        "net48": {
+          "median_us": 11.273,
+          "alloc": 5017
+        }
+      },
+      "HighPerformanceConfiguration|OperationCount=1": {
+        "net10": {
+          "median_us": 5.083,
+          "alloc": 4474
+        },
+        "net8": {
+          "median_us": 5.298,
+          "alloc": 4454
+        },
+        "net48": {
+          "median_us": 14.247,
+          "alloc": 5990
+        }
+      },
+      "DataPassingWorkflow|OperationCount=1": {
+        "net10": {
+          "median_us": 15859.819,
+          "alloc": 4904
+        },
+        "net8": {
+          "median_us": 15885.972,
+          "alloc": 4884
+        },
+        "net48": {
+          "median_us": 15892.619,
+          "alloc": 6656
+        }
+      },
+      "ConditionalOperationsWorkflow|OperationCount=1": {
+        "net10": {
+          "median_us": 15836.983,
+          "alloc": 5591
+        },
+        "net8": {
+          "median_us": 15841.964,
+          "alloc": 5580
+        },
+        "net48": {
+          "median_us": 15886.247,
+          "alloc": 7424
+        }
+      },
+      "ForEachLoopWorkflow|OperationCount=1": {
+        "net10": {
+          "median_us": 7.487,
+          "alloc": 6645
+        },
+        "net8": {
+          "median_us": 8.446,
+          "alloc": 6635
+        },
+        "net48": {
+          "median_us": 16.018,
+          "alloc": 8642
+        }
+      },
+      "LoggingOperationsWorkflow|OperationCount=1": {
+        "net10": {
+          "median_us": 15819.389,
+          "alloc": 5140
+        },
+        "net8": {
+          "median_us": 15812.255,
+          "alloc": 5130
+        },
+        "net48": {
+          "median_us": 16132.061,
+          "alloc": 7147
+        }
+      },
+      "MemoryIntensiveWorkflow|OperationCount=1": {
+        "net10": {
+          "median_us": 15841.241,
+          "alloc": 5672
+        },
+        "net8": {
+          "median_us": 15788.475,
+          "alloc": 5652
+        },
+        "net48": {
+          "median_us": 16100.219,
+          "alloc": 7424
+        }
+      },
+      "SequentialDelegateOperations|OperationCount=5": {
+        "net10": {
+          "median_us": 80290.15,
+          "alloc": 11448
+        },
+        "net8": {
+          "median_us": 80218.836,
+          "alloc": 11427
+        },
+        "net48": {
+          "median_us": 79882.529,
+          "alloc": 19896
+        }
+      },
+      "SequentialCustomOperations|OperationCount=5": {
+        "net10": {
+          "median_us": 13.927,
+          "alloc": 7843
+        },
+        "net8": {
+          "median_us": 25.277,
+          "alloc": 7864
+        },
+        "net48": {
+          "median_us": 30.579,
+          "alloc": 11878
+        }
+      },
+      "HighPerformanceConfiguration|OperationCount=5": {
+        "net10": {
+          "median_us": 33.643,
+          "alloc": 10752
+        },
+        "net8": {
+          "median_us": 31.7,
+          "alloc": 10741
+        },
+        "net48": {
+          "median_us": 76.175,
+          "alloc": 18432
+        }
+      },
+      "DataPassingWorkflow|OperationCount=5": {
+        "net10": {
+          "median_us": 80213.686,
+          "alloc": 11745
+        },
+        "net8": {
+          "median_us": 80252.779,
+          "alloc": 11724
+        },
+        "net48": {
+          "median_us": 80277.293,
+          "alloc": 18728
+        }
+      },
+      "ConditionalOperationsWorkflow|OperationCount=5": {
+        "net10": {
+          "median_us": 80232.25,
+          "alloc": 15155
+        },
+        "net8": {
+          "median_us": 80190.279,
+          "alloc": 15134
+        },
+        "net48": {
+          "median_us": 80479.929,
+          "alloc": 22231
+        }
+      },
+      "ForEachLoopWorkflow|OperationCount=5": {
+        "net10": {
+          "median_us": 9.171,
+          "alloc": 8929
+        },
+        "net8": {
+          "median_us": 8.777,
+          "alloc": 8960
+        },
+        "net48": {
+          "median_us": 47.474,
+          "alloc": 12953
+        }
+      },
+      "LoggingOperationsWorkflow|OperationCount=5": {
+        "net10": {
+          "median_us": 80215.129,
+          "alloc": 13957
+        },
+        "net8": {
+          "median_us": 80186.029,
+          "alloc": 13946
+        },
+        "net48": {
+          "median_us": 80389.793,
+          "alloc": 23408
+        }
+      },
+      "MemoryIntensiveWorkflow|OperationCount=5": {
+        "net10": {
+          "median_us": 80220.521,
+          "alloc": 16445
+        },
+        "net8": {
+          "median_us": 80177.929,
+          "alloc": 16435
+        },
+        "net48": {
+          "median_us": 80403.286,
+          "alloc": 24903
+        }
+      },
+      "SequentialDelegateOperations|OperationCount=10": {
+        "net10": {
+          "median_us": 160564.3,
+          "alloc": 22220
+        },
+        "net8": {
+          "median_us": 160564.2,
+          "alloc": 22210
+        },
+        "net48": {
+          "median_us": 160898.475,
+          "alloc": 34816
+        }
+      },
+      "SequentialCustomOperations|OperationCount=10": {
+        "net10": {
+          "median_us": 25.044,
+          "alloc": 12840
+        },
+        "net8": {
+          "median_us": 26.018,
+          "alloc": 12820
+        },
+        "net48": {
+          "median_us": 86.992,
+          "alloc": 20439
+        }
+      },
+      "HighPerformanceConfiguration|OperationCount=10": {
+        "net10": {
+          "median_us": 45.884,
+          "alloc": 20715
+        },
+        "net8": {
+          "median_us": 48.512,
+          "alloc": 20695
+        },
+        "net48": {
+          "median_us": 103.963,
+          "alloc": 31825
+        }
+      },
+      "DataPassingWorkflow|OperationCount=10": {
+        "net10": {
+          "median_us": 160615.4,
+          "alloc": 22691
+        },
+        "net8": {
+          "median_us": 160450.812,
+          "alloc": 22681
+        },
+        "net48": {
+          "median_us": 160900.263,
+          "alloc": 38912
+        }
+      },
+      "ConditionalOperationsWorkflow|OperationCount=10": {
+        "net10": {
+          "median_us": 160337.413,
+          "alloc": 27125
+        },
+        "net8": {
+          "median_us": 160559.375,
+          "alloc": 27115
+        },
+        "net48": {
+          "median_us": 160965.888,
+          "alloc": 45056
+        }
+      },
+      "ForEachLoopWorkflow|OperationCount=10": {
+        "net10": {
+          "median_us": 18.37,
+          "alloc": 11796
+        },
+        "net8": {
+          "median_us": 12.235,
+          "alloc": 11898
+        },
+        "net48": {
+          "median_us": 61.926,
+          "alloc": 19374
+        }
+      },
+      "LoggingOperationsWorkflow|OperationCount=10": {
+        "net10": {
+          "median_us": 160517.987,
+          "alloc": 27217
+        },
+        "net8": {
+          "median_us": 160627.7,
+          "alloc": 27197
+        },
+        "net48": {
+          "median_us": 161036.15,
+          "alloc": 43008
+        }
+      },
+      "MemoryIntensiveWorkflow|OperationCount=10": {
+        "net10": {
+          "median_us": 160571.25,
+          "alloc": 29962
+        },
+        "net8": {
+          "median_us": 160627.75,
+          "alloc": 29941
+        },
+        "net48": {
+          "median_us": 160928.038,
+          "alloc": 43008
+        }
+      },
+      "SequentialDelegateOperations|OperationCount=25": {
+        "net10": {
+          "median_us": 400376.85,
+          "alloc": 52828
+        },
+        "net8": {
+          "median_us": 401324.95,
+          "alloc": 52817
+        },
+        "net48": {
+          "median_us": 401900.65,
+          "alloc": 90112
+        }
+      },
+      "SequentialCustomOperations|OperationCount=25": {
+        "net10": {
+          "median_us": 53.259,
+          "alloc": 29962
+        },
+        "net8": {
+          "median_us": 86.349,
+          "alloc": 29941
+        },
+        "net48": {
+          "median_us": 177.455,
+          "alloc": 47964
+        }
+      },
+      "HighPerformanceConfiguration|OperationCount=25": {
+        "net10": {
+          "median_us": 101.888,
+          "alloc": 48312
+        },
+        "net8": {
+          "median_us": 101.8,
+          "alloc": 48312
+        },
+        "net48": {
+          "median_us": 212.631,
+          "alloc": 75397
+        }
+      },
+      "DataPassingWorkflow|OperationCount=25": {
+        "net10": {
+          "median_us": 400425.1,
+          "alloc": 52756
+        },
+        "net8": {
+          "median_us": 400870.05,
+          "alloc": 52736
+        },
+        "net48": {
+          "median_us": 402038.0,
+          "alloc": 90112
+        }
+      },
+      "ConditionalOperationsWorkflow|OperationCount=25": {
+        "net10": {
+          "median_us": 401037.65,
+          "alloc": 65372
+        },
+        "net8": {
+          "median_us": 401201.45,
+          "alloc": 65361
+        },
+        "net48": {
+          "median_us": 401826.9,
+          "alloc": 106496
+        }
+      },
+      "ForEachLoopWorkflow|OperationCount=25": {
+        "net10": {
+          "median_us": 33.185,
+          "alloc": 20510
+        },
+        "net8": {
+          "median_us": 25.913,
+          "alloc": 20971
+        },
+        "net48": {
+          "median_us": 106.091,
+          "alloc": 36526
+        }
+      },
+      "LoggingOperationsWorkflow|OperationCount=25": {
+        "net10": {
+          "median_us": 400632.45,
+          "alloc": 65187
+        },
+        "net8": {
+          "median_us": 400769.25,
+          "alloc": 65167
+        },
+        "net48": {
+          "median_us": 401708.8,
+          "alloc": 106496
+        }
+      },
+      "MemoryIntensiveWorkflow|OperationCount=25": {
+        "net10": {
+          "median_us": 400571.7,
+          "alloc": 79708
+        },
+        "net8": {
+          "median_us": 400829.5,
+          "alloc": 77598
+        },
+        "net48": {
+          "median_us": 402089.9,
+          "alloc": 114688
+        }
+      },
+      "SequentialDelegateOperations|OperationCount=50": {
+        "net10": {
+          "median_us": 802330.2,
+          "alloc": 103444
+        },
+        "net8": {
+          "median_us": 803066.0,
+          "alloc": 103424
+        },
+        "net48": {
+          "median_us": 804301.9,
+          "alloc": 163840
+        }
+      },
+      "SequentialCustomOperations|OperationCount=50": {
+        "net10": {
+          "median_us": 99.728,
+          "alloc": 58992
+        },
+        "net8": {
+          "median_us": 107.677,
+          "alloc": 58972
+        },
+        "net48": {
+          "median_us": 327.076,
+          "alloc": 100966
+        }
+      },
+      "HighPerformanceConfiguration|OperationCount=50": {
+        "net10": {
+          "median_us": 166.209,
+          "alloc": 87644
+        },
+        "net8": {
+          "median_us": 175.595,
+          "alloc": 87633
+        },
+        "net48": {
+          "median_us": 416.998,
+          "alloc": 162232
+        }
+      },
+      "DataPassingWorkflow|OperationCount=50": {
+        "net10": {
+          "median_us": 803293.3,
+          "alloc": 95488
+        },
+        "net8": {
+          "median_us": 801839.7,
+          "alloc": 95467
+        },
+        "net48": {
+          "median_us": 804070.85,
+          "alloc": 180224
+        }
+      },
+      "ConditionalOperationsWorkflow|OperationCount=50": {
+        "net10": {
+          "median_us": 802988.85,
+          "alloc": 125296
+        },
+        "net8": {
+          "median_us": 803160.05,
+          "alloc": 125276
+        },
+        "net48": {
+          "median_us": 804969.6,
+          "alloc": 204800
+        }
+      },
+      "ForEachLoopWorkflow|OperationCount=50": {
+        "net10": {
+          "median_us": 42.755,
+          "alloc": 35522
+        },
+        "net8": {
+          "median_us": 42.051,
+          "alloc": 36495
+        },
+        "net48": {
+          "median_us": 176.541,
+          "alloc": 66252
+        }
+      },
+      "LoggingOperationsWorkflow|OperationCount=50": {
+        "net10": {
+          "median_us": 802072.0,
+          "alloc": 147671
+        },
+        "net8": {
+          "median_us": 801827.2,
+          "alloc": 147660
+        },
+        "net48": {
+          "median_us": 804693.45,
+          "alloc": 230164
+        }
+      },
+      "MemoryIntensiveWorkflow|OperationCount=50": {
+        "net10": {
+          "median_us": 802805.6,
+          "alloc": 145356
+        },
+        "net8": {
+          "median_us": 802960.35,
+          "alloc": 145336
+        },
+        "net48": {
+          "median_us": 804282.4,
+          "alloc": 212992
+        }
+      }
+    },
+    "MemoryAllocationBenchmark": {
+      "MinimalAllocationWorkflow|AllocationCount=10": {
+        "net10": {
+          "median_us": 4.058,
+          "alloc": 4208
+        },
+        "net8": {
+          "median_us": 4.16,
+          "alloc": 4188
+        },
+        "net48": {
+          "median_us": 9.066,
+          "alloc": 5539
+        }
+      },
+      "SmallObjectAllocation|AllocationCount=10": {
+        "net10": {
+          "median_us": 46.561,
+          "alloc": 20561
+        },
+        "net8": {
+          "median_us": 53.564,
+          "alloc": 20541
+        },
+        "net48": {
+          "median_us": 108.489,
+          "alloc": 32020
+        }
+      },
+      "LargeObjectAllocation|AllocationCount=10": {
+        "net10": {
+          "median_us": 527.975,
+          "alloc": 1020446
+        },
+        "net8": {
+          "median_us": 598.542,
+          "alloc": 1020426
+        },
+        "net48": {
+          "median_us": 693.665,
+          "alloc": 1038284
+        }
+      },
+      "StringConcatenationAllocation|AllocationCount=10": {
+        "net10": {
+          "median_us": 45.447,
+          "alloc": 18616
+        },
+        "net8": {
+          "median_us": 47.283,
+          "alloc": 18606
+        },
+        "net48": {
+          "median_us": 104.176,
+          "alloc": 29593
+        }
+      },
+      "StringBuilderOptimization|AllocationCount=10": {
+        "net10": {
+          "median_us": 44.94,
+          "alloc": 17735
+        },
+        "net8": {
+          "median_us": 47.666,
+          "alloc": 17704
+        },
+        "net48": {
+          "median_us": 105.032,
+          "alloc": 30894
+        }
+      },
+      "CollectionAllocation|AllocationCount=10": {
+        "net10": {
+          "median_us": 48.534,
+          "alloc": 19578
+        },
+        "net8": {
+          "median_us": 52.427,
+          "alloc": 19609
+        },
+        "net48": {
+          "median_us": 111.651,
+          "alloc": 33576
+        }
+      },
+      "ObjectPoolingSimulation|AllocationCount=10": {
+        "net10": {
+          "median_us": 54.798,
+          "alloc": 23275
+        },
+        "net8": {
+          "median_us": 58.932,
+          "alloc": 23244
+        },
+        "net48": {
+          "median_us": 119.973,
+          "alloc": 38696
+        }
+      },
+      "MemoryPressureScenario|AllocationCount=10": {
+        "net10": {
+          "median_us": 177.194,
+          "alloc": 319713
+        },
+        "net8": {
+          "median_us": 198.609,
+          "alloc": 319744
+        },
+        "net48": {
+          "median_us": 247.56,
+          "alloc": 384419
+        }
+      },
+      "DisposableResourceManagement|AllocationCount=10": {
+        "net10": {
+          "median_us": 160536.612,
+          "alloc": 21524
+        },
+        "net8": {
+          "median_us": 160703.275,
+          "alloc": 21504
+        },
+        "net48": {
+          "median_us": 160912.9,
+          "alloc": 36864
+        }
+      },
+      "ArrayReuseOptimization|AllocationCount=10": {
+        "net10": {
+          "median_us": 34.595,
+          "alloc": 24616
+        },
+        "net8": {
+          "median_us": 49.606,
+          "alloc": 24606
+        },
+        "net48": {
+          "median_us": 141.498,
+          "alloc": 37601
+        }
+      },
+      "MinimalAllocationWorkflow|AllocationCount=50": {
+        "net10": {
+          "median_us": 3.899,
+          "alloc": 4208
+        },
+        "net8": {
+          "median_us": 4.278,
+          "alloc": 4188
+        },
+        "net48": {
+          "median_us": 8.852,
+          "alloc": 5539
+        }
+      },
+      "SmallObjectAllocation|AllocationCount=50": {
+        "net10": {
+          "median_us": 175.523,
+          "alloc": 95713
+        },
+        "net8": {
+          "median_us": 186.768,
+          "alloc": 95754
+        },
+        "net48": {
+          "median_us": 415.131,
+          "alloc": 149207
+        }
+      },
+      "LargeObjectAllocation|AllocationCount=50": {
+        "net10": {
+          "median_us": 2848.529,
+          "alloc": 5098547
+        },
+        "net8": {
+          "median_us": 3273.345,
+          "alloc": 5098311
+        },
+        "net48": {
+          "median_us": 3597.827,
+          "alloc": 5162547
+        }
+      },
+      "StringConcatenationAllocation|AllocationCount=50": {
+        "net10": {
+          "median_us": 171.795,
+          "alloc": 102850
+        },
+        "net8": {
+          "median_us": 182.392,
+          "alloc": 102840
+        },
+        "net48": {
+          "median_us": 398.748,
+          "alloc": 155432
+        }
+      },
+      "StringBuilderOptimization|AllocationCount=50": {
+        "net10": {
+          "median_us": 164.781,
+          "alloc": 82104
+        },
+        "net8": {
+          "median_us": 170.334,
+          "alloc": 82094
+        },
+        "net48": {
+          "median_us": 396.805,
+          "alloc": 141557
+        }
+      },
+      "CollectionAllocation|AllocationCount=50": {
+        "net10": {
+          "median_us": 175.149,
+          "alloc": 91463
+        },
+        "net8": {
+          "median_us": 186.781,
+          "alloc": 91484
+        },
+        "net48": {
+          "median_us": 416.305,
+          "alloc": 149565
+        }
+      },
+      "ObjectPoolingSimulation|AllocationCount=50": {
+        "net10": {
+          "median_us": 195.521,
+          "alloc": 106280
+        },
+        "net8": {
+          "median_us": 207.171,
+          "alloc": 106240
+        },
+        "net48": {
+          "median_us": 497.146,
+          "alloc": 180643
+        }
+      },
+      "MemoryPressureScenario|AllocationCount=50": {
+        "net10": {
+          "median_us": 898.479,
+          "alloc": 1581762
+        },
+        "net8": {
+          "median_us": 1000.23,
+          "alloc": 1581803
+        },
+        "net48": {
+          "median_us": 1223.543,
+          "alloc": 1933424
+        }
+      },
+      "DisposableResourceManagement|AllocationCount=50": {
+        "net10": {
+          "median_us": 803003.3,
+          "alloc": 101253
+        },
+        "net8": {
+          "median_us": 803099.9,
+          "alloc": 101232
+        },
+        "net48": {
+          "median_us": 804880.65,
+          "alloc": 172032
+        }
+      },
+      "ArrayReuseOptimization|AllocationCount=50": {
+        "net10": {
+          "median_us": 131.229,
+          "alloc": 98682
+        },
+        "net8": {
+          "median_us": 137.939,
+          "alloc": 98652
+        },
+        "net48": {
+          "median_us": 550.202,
+          "alloc": 165396
+        }
+      },
+      "MinimalAllocationWorkflow|AllocationCount=100": {
+        "net10": {
+          "median_us": 3.945,
+          "alloc": 4208
+        },
+        "net8": {
+          "median_us": 3.222,
+          "alloc": 4188
+        },
+        "net48": {
+          "median_us": 8.845,
+          "alloc": 5539
+        }
+      },
+      "SmallObjectAllocation|AllocationCount=100": {
+        "net10": {
+          "median_us": 321.606,
+          "alloc": 192061
+        },
+        "net8": {
+          "median_us": 348.109,
+          "alloc": 192051
+        },
+        "net48": {
+          "median_us": 830.477,
+          "alloc": 327649
+        }
+      },
+      "LargeObjectAllocation|AllocationCount=100": {
+        "net10": {
+          "median_us": 2972.265,
+          "alloc": 5098465
+        },
+        "net8": {
+          "median_us": 3111.94,
+          "alloc": 5098424
+        },
+        "net48": {
+          "median_us": 3531.67,
+          "alloc": 5163868
+        }
+      },
+      "StringConcatenationAllocation|AllocationCount=100": {
+        "net10": {
+          "median_us": 324.588,
+          "alloc": 244316
+        },
+        "net8": {
+          "median_us": 340.136,
+          "alloc": 244336
+        },
+        "net48": {
+          "median_us": 789.173,
+          "alloc": 367329
+        }
+      },
+      "StringBuilderOptimization|AllocationCount=100": {
+        "net10": {
+          "median_us": 302.116,
+          "alloc": 163799
+        },
+        "net8": {
+          "median_us": 306.718,
+          "alloc": 163840
+        },
+        "net48": {
+          "median_us": 736.199,
+          "alloc": 269373
+        }
+      },
+      "CollectionAllocation|AllocationCount=100": {
+        "net10": {
+          "median_us": 321.55,
+          "alloc": 182200
+        },
+        "net8": {
+          "median_us": 338.301,
+          "alloc": 182272
+        },
+        "net48": {
+          "median_us": 857.056,
+          "alloc": 310415
+        }
+      },
+      "ObjectPoolingSimulation|AllocationCount=100": {
+        "net10": {
+          "median_us": 358.083,
+          "alloc": 211558
+        },
+        "net8": {
+          "median_us": 380.105,
+          "alloc": 211548
+        },
+        "net48": {
+          "median_us": 905.915,
+          "alloc": 384952
+        }
+      },
+      "MemoryPressureScenario|AllocationCount=100": {
+        "net10": {
+          "median_us": 1911.514,
+          "alloc": 3163484
+        },
+        "net8": {
+          "median_us": 2091.198,
+          "alloc": 3163514
+        },
+        "net48": {
+          "median_us": 2932.417,
+          "alloc": 3839139
+        }
+      },
+      "DisposableResourceManagement|AllocationCount=100": {
+        "net10": {
+          "median_us": 1606452.55,
+          "alloc": 202526
+        },
+        "net8": {
+          "median_us": 1605792.95,
+          "alloc": 202516
+        },
+        "net48": {
+          "median_us": 1611312.25,
+          "alloc": 327680
+        }
+      },
+      "ArrayReuseOptimization|AllocationCount=100": {
+        "net10": {
+          "median_us": 240.882,
+          "alloc": 195143
+        },
+        "net8": {
+          "median_us": 254.405,
+          "alloc": 195143
+        },
+        "net48": {
+          "median_us": 1023.271,
+          "alloc": 294010
+        }
+      },
+      "MinimalAllocationWorkflow|AllocationCount=500": {
+        "net10": {
+          "median_us": 4.39,
+          "alloc": 4208
+        },
+        "net8": {
+          "median_us": 4.146,
+          "alloc": 4188
+        },
+        "net48": {
+          "median_us": 8.916,
+          "alloc": 5529
+        }
+      },
+      "SmallObjectAllocation|AllocationCount=500": {
+        "net10": {
+          "median_us": 1395.833,
+          "alloc": 926177
+        },
+        "net8": {
+          "median_us": 1496.646,
+          "alloc": 926156
+        },
+        "net48": {
+          "median_us": 3987.671,
+          "alloc": 1578977
+        }
+      },
+      "LargeObjectAllocation|AllocationCount=500": {
+        "net10": {
+          "median_us": 2868.889,
+          "alloc": 5098352
+        },
+        "net8": {
+          "median_us": 3191.296,
+          "alloc": 5098577
+        },
+        "net48": {
+          "median_us": 3473.322,
+          "alloc": 5162516
+        }
+      },
+      "StringConcatenationAllocation|AllocationCount=500": {
+        "net10": {
+          "median_us": 1877.854,
+          "alloc": 2959923
+        },
+        "net8": {
+          "median_us": 1948.137,
+          "alloc": 2960015
+        },
+        "net48": {
+          "median_us": 4170.049,
+          "alloc": 4475217
+        }
+      },
+      "StringBuilderOptimization|AllocationCount=500": {
+        "net10": {
+          "median_us": 1268.952,
+          "alloc": 802928
+        },
+        "net8": {
+          "median_us": 1329.675,
+          "alloc": 803031
+        },
+        "net48": {
+          "median_us": 3532.734,
+          "alloc": 1390540
+        }
+      },
+      "CollectionAllocation|AllocationCount=500": {
+        "net10": {
+          "median_us": 1334.197,
+          "alloc": 885483
+        },
+        "net8": {
+          "median_us": 1404.684,
+          "alloc": 885616
+        },
+        "net48": {
+          "median_us": 3918.661,
+          "alloc": 1456168
+        }
+      },
+      "ObjectPoolingSimulation|AllocationCount=500": {
+        "net10": {
+          "median_us": 1503.649,
+          "alloc": 953497
+        },
+        "net8": {
+          "median_us": 1618.441,
+          "alloc": 953466
+        },
+        "net48": {
+          "median_us": 4211.378,
+          "alloc": 1883914
+        }
+      },
+      "MemoryPressureScenario|AllocationCount=500": {
+        "net10": {
+          "median_us": 1914.94,
+          "alloc": 3163473
+        },
+        "net8": {
+          "median_us": 2098.635,
+          "alloc": 3163525
+        },
+        "net48": {
+          "median_us": 2933.215,
+          "alloc": 3838720
+        }
+      },
+      "DisposableResourceManagement|AllocationCount=500": {
+        "net10": {
+          "median_us": 8038349.25,
+          "alloc": 994088
+        },
+        "net8": {
+          "median_us": 8035811.75,
+          "alloc": 994068
+        },
+        "net48": {
+          "median_us": 8058425.85,
+          "alloc": 1590036
+        }
+      },
+      "ArrayReuseOptimization|AllocationCount=500": {
+        "net10": {
+          "median_us": 1297.702,
+          "alloc": 929576
+        },
+        "net8": {
+          "median_us": 1361.366,
+          "alloc": 929617
+        },
+        "net48": {
+          "median_us": 4849.753,
+          "alloc": 1534033
+        }
+      }
+    },
+    "ConcurrencyBenchmark": {
+      "SequentialWorkflows|ConcurrentWorkflowCount=1|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 80100.0,
+          "alloc": 12206
+        },
+        "net8": {
+          "median_us": 80250.0,
+          "alloc": 12195
+        },
+        "net48": {
+          "median_us": 80270.0,
+          "alloc": 21063
+        }
+      },
+      "ConcurrentWorkflows|ConcurrentWorkflowCount=1|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 80200.0,
+          "alloc": 12707
+        },
+        "net8": {
+          "median_us": 80040.0,
+          "alloc": 12687
+        },
+        "net48": {
+          "median_us": 80370.0,
+          "alloc": 21063
+        }
+      },
+      "ParallelWorkflows|ConcurrentWorkflowCount=1|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 80210.0,
+          "alloc": 12656
+        },
+        "net8": {
+          "median_us": 78810.0,
+          "alloc": 12718
+        },
+        "net48": {
+          "median_us": 80380.0,
+          "alloc": 22231
+        }
+      },
+      "SharedResourceConcurrency|ConcurrentWorkflowCount=1|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 80270.0,
+          "alloc": 14960
+        },
+        "net8": {
+          "median_us": 79020.0,
+          "alloc": 14940
+        },
+        "net48": {
+          "median_us": 80550.0,
+          "alloc": 24576
+        }
+      },
+      "TaskBasedConcurrency|ConcurrentWorkflowCount=1|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 80220.0,
+          "alloc": 12677
+        },
+        "net8": {
+          "median_us": 80250.0,
+          "alloc": 12656
+        },
+        "net48": {
+          "median_us": 80390.0,
+          "alloc": 22425
+        }
+      },
+      "ConcurrentDataAccess|ConcurrentWorkflowCount=1|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 80260.0,
+          "alloc": 14725
+        },
+        "net8": {
+          "median_us": 80180.0,
+          "alloc": 14694
+        },
+        "net48": {
+          "median_us": 80480.0,
+          "alloc": 25743
+        }
+      },
+      "HighContentionScenario|ConcurrentWorkflowCount=1|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 80060.0,
+          "alloc": 12881
+        },
+        "net8": {
+          "median_us": 80100.0,
+          "alloc": 12861
+        },
+        "net48": {
+          "median_us": 80410.0,
+          "alloc": 19896
+        }
+      },
+      "WorkflowChainConcurrency|ConcurrentWorkflowCount=1|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 240780.0,
+          "alloc": 36567
+        },
+        "net8": {
+          "median_us": 240630.0,
+          "alloc": 36515
+        },
+        "net48": {
+          "median_us": 241230.0,
+          "alloc": 62801
+        }
+      },
+      "SequentialWorkflows|ConcurrentWorkflowCount=1|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 158910.0,
+          "alloc": 23111
+        },
+        "net8": {
+          "median_us": 160520.0,
+          "alloc": 23091
+        },
+        "net48": {
+          "median_us": 160820.0,
+          "alloc": 38912
+        }
+      },
+      "ConcurrentWorkflows|ConcurrentWorkflowCount=1|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 160250.0,
+          "alloc": 23603
+        },
+        "net8": {
+          "median_us": 160460.0,
+          "alloc": 23592
+        },
+        "net48": {
+          "median_us": 160690.0,
+          "alloc": 38912
+        }
+      },
+      "ParallelWorkflows|ConcurrentWorkflowCount=1|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 160350.0,
+          "alloc": 23562
+        },
+        "net8": {
+          "median_us": 160310.0,
+          "alloc": 23623
+        },
+        "net48": {
+          "median_us": 160750.0,
+          "alloc": 38912
+        }
+      },
+      "SharedResourceConcurrency|ConcurrentWorkflowCount=1|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 158010.0,
+          "alloc": 24033
+        },
+        "net8": {
+          "median_us": 160570.0,
+          "alloc": 24012
+        },
+        "net48": {
+          "median_us": 161050.0,
+          "alloc": 43008
+        }
+      },
+      "TaskBasedConcurrency|ConcurrentWorkflowCount=1|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 158380.0,
+          "alloc": 23582
+        },
+        "net8": {
+          "median_us": 160280.0,
+          "alloc": 23572
+        },
+        "net48": {
+          "median_us": 160840.0,
+          "alloc": 38912
+        }
+      },
+      "ConcurrentDataAccess|ConcurrentWorkflowCount=1|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 160510.0,
+          "alloc": 29163
+        },
+        "net8": {
+          "median_us": 160480.0,
+          "alloc": 29143
+        },
+        "net48": {
+          "median_us": 160740.0,
+          "alloc": 43008
+        }
+      },
+      "HighContentionScenario|ConcurrentWorkflowCount=1|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 160120.0,
+          "alloc": 21708
+        },
+        "net8": {
+          "median_us": 160370.0,
+          "alloc": 21698
+        },
+        "net48": {
+          "median_us": 160740.0,
+          "alloc": 36864
+        }
+      },
+      "WorkflowChainConcurrency|ConcurrentWorkflowCount=1|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 480960.0,
+          "alloc": 69355
+        },
+        "net8": {
+          "median_us": 480650.0,
+          "alloc": 69314
+        },
+        "net48": {
+          "median_us": 482660.0,
+          "alloc": 114688
+        }
+      },
+      "SequentialWorkflows|ConcurrentWorkflowCount=1|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 400640.0,
+          "alloc": 53309
+        },
+        "net8": {
+          "median_us": 400370.0,
+          "alloc": 53299
+        },
+        "net48": {
+          "median_us": 401250.0,
+          "alloc": 90112
+        }
+      },
+      "ConcurrentWorkflows|ConcurrentWorkflowCount=1|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 400190.0,
+          "alloc": 53811
+        },
+        "net8": {
+          "median_us": 400590.0,
+          "alloc": 53790
+        },
+        "net48": {
+          "median_us": 401400.0,
+          "alloc": 90112
+        }
+      },
+      "ParallelWorkflows|ConcurrentWorkflowCount=1|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 400520.0,
+          "alloc": 53760
+        },
+        "net8": {
+          "median_us": 401020.0,
+          "alloc": 53821
+        },
+        "net48": {
+          "median_us": 401910.0,
+          "alloc": 81920
+        }
+      },
+      "SharedResourceConcurrency|ConcurrentWorkflowCount=1|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 400770.0,
+          "alloc": 51189
+        },
+        "net8": {
+          "median_us": 401400.0,
+          "alloc": 51179
+        },
+        "net48": {
+          "median_us": 402350.0,
+          "alloc": 114688
+        }
+      },
+      "TaskBasedConcurrency|ConcurrentWorkflowCount=1|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 400510.0,
+          "alloc": 53780
+        },
+        "net8": {
+          "median_us": 400790.0,
+          "alloc": 53770
+        },
+        "net48": {
+          "median_us": 401990.0,
+          "alloc": 90112
+        }
+      },
+      "ConcurrentDataAccess|ConcurrentWorkflowCount=1|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 400800.0,
+          "alloc": 68034
+        },
+        "net8": {
+          "median_us": 400670.0,
+          "alloc": 68003
+        },
+        "net48": {
+          "median_us": 402030.0,
+          "alloc": 106496
+        }
+      },
+      "HighContentionScenario|ConcurrentWorkflowCount=1|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 400110.0,
+          "alloc": 50227
+        },
+        "net8": {
+          "median_us": 400220.0,
+          "alloc": 50206
+        },
+        "net48": {
+          "median_us": 401580.0,
+          "alloc": 90112
+        }
+      },
+      "WorkflowChainConcurrency|ConcurrentWorkflowCount=1|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 1204040.0,
+          "alloc": 159887
+        },
+        "net8": {
+          "median_us": 1204560.0,
+          "alloc": 159866
+        },
+        "net48": {
+          "median_us": 1206430.0,
+          "alloc": 253952
+        }
+      },
+      "SequentialWorkflows|ConcurrentWorkflowCount=2|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 160360.0,
+          "alloc": 24053
+        },
+        "net8": {
+          "median_us": 160520.0,
+          "alloc": 24023
+        },
+        "net48": {
+          "median_us": 160670.0,
+          "alloc": 38912
+        }
+      },
+      "ConcurrentWorkflows|ConcurrentWorkflowCount=2|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 80320.0,
+          "alloc": 24924
+        },
+        "net8": {
+          "median_us": 80190.0,
+          "alloc": 24883
+        },
+        "net48": {
+          "median_us": 80490.0,
+          "alloc": 45639
+        }
+      },
+      "ParallelWorkflows|ConcurrentWorkflowCount=2|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 80250.0,
+          "alloc": 24944
+        },
+        "net8": {
+          "median_us": 80180.0,
+          "alloc": 24924
+        },
+        "net48": {
+          "median_us": 80510.0,
+          "alloc": 43304
+        }
+      },
+      "SharedResourceConcurrency|ConcurrentWorkflowCount=2|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 80230.0,
+          "alloc": 29286
+        },
+        "net8": {
+          "median_us": 80310.0,
+          "alloc": 29255
+        },
+        "net48": {
+          "median_us": 80590.0,
+          "alloc": 49152
+        }
+      },
+      "TaskBasedConcurrency|ConcurrentWorkflowCount=2|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 80140.0,
+          "alloc": 24739
+        },
+        "net8": {
+          "median_us": 80240.0,
+          "alloc": 24709
+        },
+        "net48": {
+          "median_us": 80500.0,
+          "alloc": 42127
+        }
+      },
+      "ConcurrentDataAccess|ConcurrentWorkflowCount=2|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 80240.0,
+          "alloc": 30085
+        },
+        "net8": {
+          "median_us": 80120.0,
+          "alloc": 30054
+        },
+        "net48": {
+          "median_us": 80470.0,
+          "alloc": 51496
+        }
+      },
+      "HighContentionScenario|ConcurrentWorkflowCount=2|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 160040.0,
+          "alloc": 25856
+        },
+        "net8": {
+          "median_us": 160380.0,
+          "alloc": 25825
+        },
+        "net48": {
+          "median_us": 160900.0,
+          "alloc": 43008
+        }
+      },
+      "WorkflowChainConcurrency|ConcurrentWorkflowCount=2|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 240770.0,
+          "alloc": 72663
+        },
+        "net8": {
+          "median_us": 240970.0,
+          "alloc": 72570
+        },
+        "net48": {
+          "median_us": 241440.0,
+          "alloc": 128337
+        }
+      },
+      "SequentialWorkflows|ConcurrentWorkflowCount=2|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 321090.0,
+          "alloc": 45864
+        },
+        "net8": {
+          "median_us": 321160.0,
+          "alloc": 45834
+        },
+        "net48": {
+          "median_us": 321430.0,
+          "alloc": 77824
+        }
+      },
+      "ConcurrentWorkflows|ConcurrentWorkflowCount=2|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 160500.0,
+          "alloc": 46725
+        },
+        "net8": {
+          "median_us": 160550.0,
+          "alloc": 46694
+        },
+        "net48": {
+          "median_us": 160940.0,
+          "alloc": 79872
+        }
+      },
+      "ParallelWorkflows|ConcurrentWorkflowCount=2|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 160370.0,
+          "alloc": 46755
+        },
+        "net8": {
+          "median_us": 160360.0,
+          "alloc": 46725
+        },
+        "net48": {
+          "median_us": 161010.0,
+          "alloc": 83968
+        }
+      },
+      "SharedResourceConcurrency|ConcurrentWorkflowCount=2|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 160350.0,
+          "alloc": 47431
+        },
+        "net8": {
+          "median_us": 160620.0,
+          "alloc": 47400
+        },
+        "net48": {
+          "median_us": 161180.0,
+          "alloc": 88064
+        }
+      },
+      "TaskBasedConcurrency|ConcurrentWorkflowCount=2|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 160590.0,
+          "alloc": 46571
+        },
+        "net8": {
+          "median_us": 160620.0,
+          "alloc": 46540
+        },
+        "net48": {
+          "median_us": 160940.0,
+          "alloc": 79872
+        }
+      },
+      "ConcurrentDataAccess|ConcurrentWorkflowCount=2|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 160530.0,
+          "alloc": 54620
+        },
+        "net8": {
+          "median_us": 160490.0,
+          "alloc": 54548
+        },
+        "net48": {
+          "median_us": 161070.0,
+          "alloc": 90112
+        }
+      },
+      "HighContentionScenario|ConcurrentWorkflowCount=2|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 320340.0,
+          "alloc": 44400
+        },
+        "net8": {
+          "median_us": 320380.0,
+          "alloc": 44369
+        },
+        "net48": {
+          "median_us": 322110.0,
+          "alloc": 81920
+        }
+      },
+      "WorkflowChainConcurrency|ConcurrentWorkflowCount=2|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 481500.0,
+          "alloc": 138106
+        },
+        "net8": {
+          "median_us": 481210.0,
+          "alloc": 138004
+        },
+        "net48": {
+          "median_us": 482890.0,
+          "alloc": 237568
+        }
+      },
+      "SequentialWorkflows|ConcurrentWorkflowCount=2|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 802730.0,
+          "alloc": 106311
+        },
+        "net8": {
+          "median_us": 802640.0,
+          "alloc": 106280
+        },
+        "net48": {
+          "median_us": 804290.0,
+          "alloc": 163840
+        }
+      },
+      "ConcurrentWorkflows|ConcurrentWorkflowCount=2|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 400780.0,
+          "alloc": 107171
+        },
+        "net8": {
+          "median_us": 401330.0,
+          "alloc": 107141
+        },
+        "net48": {
+          "median_us": 401760.0,
+          "alloc": 196608
+        }
+      },
+      "ParallelWorkflows|ConcurrentWorkflowCount=2|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 400580.0,
+          "alloc": 107202
+        },
+        "net8": {
+          "median_us": 400960.0,
+          "alloc": 107171
+        },
+        "net48": {
+          "median_us": 401720.0,
+          "alloc": 188416
+        }
+      },
+      "SharedResourceConcurrency|ConcurrentWorkflowCount=2|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 400850.0,
+          "alloc": 101754
+        },
+        "net8": {
+          "median_us": 400720.0,
+          "alloc": 101724
+        },
+        "net48": {
+          "median_us": 402790.0,
+          "alloc": 229376
+        }
+      },
+      "TaskBasedConcurrency|ConcurrentWorkflowCount=2|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 400920.0,
+          "alloc": 107018
+        },
+        "net8": {
+          "median_us": 401080.0,
+          "alloc": 106987
+        },
+        "net48": {
+          "median_us": 402360.0,
+          "alloc": 172032
+        }
+      },
+      "ConcurrentDataAccess|ConcurrentWorkflowCount=2|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 400690.0,
+          "alloc": 136499
+        },
+        "net8": {
+          "median_us": 400970.0,
+          "alloc": 136468
+        },
+        "net48": {
+          "median_us": 402120.0,
+          "alloc": 237568
+        }
+      },
+      "HighContentionScenario|ConcurrentWorkflowCount=2|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 801010.0,
+          "alloc": 104069
+        },
+        "net8": {
+          "median_us": 801180.0,
+          "alloc": 104028
+        },
+        "net48": {
+          "median_us": 804320.0,
+          "alloc": 188416
+        }
+      },
+      "WorkflowChainConcurrency|ConcurrentWorkflowCount=2|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 1204360.0,
+          "alloc": 319303
+        },
+        "net8": {
+          "median_us": 1204500.0,
+          "alloc": 319211
+        },
+        "net48": {
+          "median_us": 1207800.0,
+          "alloc": 499712
+        }
+      },
+      "SequentialWorkflows|ConcurrentWorkflowCount=4|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 321090.0,
+          "alloc": 47749
+        },
+        "net8": {
+          "median_us": 317240.0,
+          "alloc": 47687
+        },
+        "net48": {
+          "median_us": 321410.0,
+          "alloc": 81920
+        }
+      },
+      "ConcurrentWorkflows|ConcurrentWorkflowCount=4|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 80310.0,
+          "alloc": 49356
+        },
+        "net8": {
+          "median_us": 79640.0,
+          "alloc": 49285
+        },
+        "net48": {
+          "median_us": 80570.0,
+          "alloc": 87306
+        }
+      },
+      "ParallelWorkflows|ConcurrentWorkflowCount=4|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 80240.0,
+          "alloc": 49377
+        },
+        "net8": {
+          "median_us": 79650.0,
+          "alloc": 49315
+        },
+        "net48": {
+          "median_us": 80550.0,
+          "alloc": 86599
+        }
+      },
+      "SharedResourceConcurrency|ConcurrentWorkflowCount=4|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 80220.0,
+          "alloc": 57948
+        },
+        "net8": {
+          "median_us": 79600.0,
+          "alloc": 57876
+        },
+        "net48": {
+          "median_us": 80630.0,
+          "alloc": 91279
+        }
+      },
+      "TaskBasedConcurrency|ConcurrentWorkflowCount=4|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 80290.0,
+          "alloc": 48885
+        },
+        "net8": {
+          "median_us": 79560.0,
+          "alloc": 48824
+        },
+        "net48": {
+          "median_us": 80590.0,
+          "alloc": 85432
+        }
+      },
+      "ConcurrentDataAccess|ConcurrentWorkflowCount=4|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 80260.0,
+          "alloc": 61265
+        },
+        "net8": {
+          "median_us": 79620.0,
+          "alloc": 61296
+        },
+        "net48": {
+          "median_us": 80600.0,
+          "alloc": 95959
+        }
+      },
+      "HighContentionScenario|ConcurrentWorkflowCount=4|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 320160.0,
+          "alloc": 51107
+        },
+        "net8": {
+          "median_us": 318470.0,
+          "alloc": 51036
+        },
+        "net48": {
+          "median_us": 321950.0,
+          "alloc": 94208
+        }
+      },
+      "WorkflowChainConcurrency|ConcurrentWorkflowCount=4|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 240580.0,
+          "alloc": 144947
+        },
+        "net8": {
+          "median_us": 238690.0,
+          "alloc": 144660
+        },
+        "net48": {
+          "median_us": 241840.0,
+          "alloc": 248494
+        }
+      },
+      "SequentialWorkflows|ConcurrentWorkflowCount=4|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 641660.0,
+          "alloc": 91371
+        },
+        "net8": {
+          "median_us": 641980.0,
+          "alloc": 91299
+        },
+        "net48": {
+          "median_us": 643490.0,
+          "alloc": 155648
+        }
+      },
+      "ConcurrentWorkflows|ConcurrentWorkflowCount=4|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 160460.0,
+          "alloc": 92968
+        },
+        "net8": {
+          "median_us": 160400.0,
+          "alloc": 92907
+        },
+        "net48": {
+          "median_us": 161140.0,
+          "alloc": 157696
+        }
+      },
+      "ParallelWorkflows|ConcurrentWorkflowCount=4|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 160510.0,
+          "alloc": 92989
+        },
+        "net8": {
+          "median_us": 160350.0,
+          "alloc": 92938
+        },
+        "net48": {
+          "median_us": 161110.0,
+          "alloc": 157696
+        }
+      },
+      "SharedResourceConcurrency|ConcurrentWorkflowCount=4|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 160280.0,
+          "alloc": 94228
+        },
+        "net8": {
+          "median_us": 160440.0,
+          "alloc": 94167
+        },
+        "net48": {
+          "median_us": 161190.0,
+          "alloc": 174080
+        }
+      },
+      "TaskBasedConcurrency|ConcurrentWorkflowCount=4|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 160370.0,
+          "alloc": 92538
+        },
+        "net8": {
+          "median_us": 160620.0,
+          "alloc": 92467
+        },
+        "net48": {
+          "median_us": 160920.0,
+          "alloc": 157696
+        }
+      },
+      "ConcurrentDataAccess|ConcurrentWorkflowCount=4|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 160380.0,
+          "alloc": 118343
+        },
+        "net8": {
+          "median_us": 160620.0,
+          "alloc": 118220
+        },
+        "net48": {
+          "median_us": 161220.0,
+          "alloc": 180224
+        }
+      },
+      "HighContentionScenario|ConcurrentWorkflowCount=4|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 640880.0,
+          "alloc": 88197
+        },
+        "net8": {
+          "median_us": 640540.0,
+          "alloc": 88125
+        },
+        "net48": {
+          "median_us": 643790.0,
+          "alloc": 180224
+        }
+      },
+      "WorkflowChainConcurrency|ConcurrentWorkflowCount=4|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 481290.0,
+          "alloc": 275732
+        },
+        "net8": {
+          "median_us": 481970.0,
+          "alloc": 275548
+        },
+        "net48": {
+          "median_us": 483220.0,
+          "alloc": 475136
+        }
+      },
+      "SequentialWorkflows|ConcurrentWorkflowCount=4|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 1605730.0,
+          "alloc": 212172
+        },
+        "net8": {
+          "median_us": 1606530.0,
+          "alloc": 212101
+        },
+        "net48": {
+          "median_us": 1608560.0,
+          "alloc": 327680
+        }
+      },
+      "ConcurrentWorkflows|ConcurrentWorkflowCount=4|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 400610.0,
+          "alloc": 213770
+        },
+        "net8": {
+          "median_us": 401230.0,
+          "alloc": 213708
+        },
+        "net48": {
+          "median_us": 402630.0,
+          "alloc": 344064
+        }
+      },
+      "ParallelWorkflows|ConcurrentWorkflowCount=4|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 400630.0,
+          "alloc": 213790
+        },
+        "net8": {
+          "median_us": 400740.0,
+          "alloc": 213739
+        },
+        "net48": {
+          "median_us": 402570.0,
+          "alloc": 368640
+        }
+      },
+      "SharedResourceConcurrency|ConcurrentWorkflowCount=4|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 400890.0,
+          "alloc": 202885
+        },
+        "net8": {
+          "median_us": 400750.0,
+          "alloc": 202813
+        },
+        "net48": {
+          "median_us": 402570.0,
+          "alloc": 409600
+        }
+      },
+      "TaskBasedConcurrency|ConcurrentWorkflowCount=4|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 400260.0,
+          "alloc": 213340
+        },
+        "net8": {
+          "median_us": 400700.0,
+          "alloc": 213268
+        },
+        "net48": {
+          "median_us": 402620.0,
+          "alloc": 352256
+        }
+      },
+      "ConcurrentDataAccess|ConcurrentWorkflowCount=4|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 400740.0,
+          "alloc": 274196
+        },
+        "net8": {
+          "median_us": 400840.0,
+          "alloc": 274216
+        },
+        "net48": {
+          "median_us": 402700.0,
+          "alloc": 442368
+        }
+      },
+      "HighContentionScenario|ConcurrentWorkflowCount=4|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 1603650.0,
+          "alloc": 207523
+        },
+        "net8": {
+          "median_us": 1602510.0,
+          "alloc": 207462
+        },
+        "net48": {
+          "median_us": 1610430.0,
+          "alloc": 385024
+        }
+      },
+      "WorkflowChainConcurrency|ConcurrentWorkflowCount=4|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 1205180.0,
+          "alloc": 638136
+        },
+        "net8": {
+          "median_us": 1205270.0,
+          "alloc": 637941
+        },
+        "net48": {
+          "median_us": 1208990.0,
+          "alloc": 999424
+        }
+      },
+      "SequentialWorkflows|ConcurrentWorkflowCount=8|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 640990.0,
+          "alloc": 95232
+        },
+        "net8": {
+          "median_us": 642060.0,
+          "alloc": 95109
+        },
+        "net48": {
+          "median_us": 642980.0,
+          "alloc": 163840
+        }
+      },
+      "ConcurrentWorkflows|ConcurrentWorkflowCount=8|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 80290.0,
+          "alloc": 98304
+        },
+        "net8": {
+          "median_us": 80220.0,
+          "alloc": 98181
+        },
+        "net48": {
+          "median_us": 80450.0,
+          "alloc": 168519
+        }
+      },
+      "ParallelWorkflows|ConcurrentWorkflowCount=8|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 80300.0,
+          "alloc": 98242
+        },
+        "net8": {
+          "median_us": 80230.0,
+          "alloc": 98119
+        },
+        "net48": {
+          "median_us": 80480.0,
+          "alloc": 169687
+        }
+      },
+      "SharedResourceConcurrency|ConcurrentWorkflowCount=8|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 80210.0,
+          "alloc": 115343
+        },
+        "net8": {
+          "median_us": 80350.0,
+          "alloc": 115220
+        },
+        "net48": {
+          "median_us": 80500.0,
+          "alloc": 179056
+        }
+      },
+      "TaskBasedConcurrency|ConcurrentWorkflowCount=8|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 80270.0,
+          "alloc": 97259
+        },
+        "net8": {
+          "median_us": 80180.0,
+          "alloc": 97136
+        },
+        "net48": {
+          "median_us": 80470.0,
+          "alloc": 167352
+        }
+      },
+      "ConcurrentDataAccess|ConcurrentWorkflowCount=8|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 80360.0,
+          "alloc": 123453
+        },
+        "net8": {
+          "median_us": 80250.0,
+          "alloc": 123432
+        },
+        "net48": {
+          "median_us": 80480.0,
+          "alloc": 207144
+        }
+      },
+      "HighContentionScenario|ConcurrentWorkflowCount=8|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 641150.0,
+          "alloc": 101683
+        },
+        "net8": {
+          "median_us": 640260.0,
+          "alloc": 101560
+        },
+        "net48": {
+          "median_us": 644340.0,
+          "alloc": 188416
+        }
+      },
+      "WorkflowChainConcurrency|ConcurrentWorkflowCount=8|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 240860.0,
+          "alloc": 289331
+        },
+        "net8": {
+          "median_us": 240770.0,
+          "alloc": 288942
+        },
+        "net48": {
+          "median_us": 240910.0,
+          "alloc": 499712
+        }
+      },
+      "SequentialWorkflows|ConcurrentWorkflowCount=8|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 1285340.0,
+          "alloc": 182466
+        },
+        "net8": {
+          "median_us": 1284230.0,
+          "alloc": 182333
+        },
+        "net48": {
+          "median_us": 1286580.0,
+          "alloc": 303104
+        }
+      },
+      "ConcurrentWorkflows|ConcurrentWorkflowCount=8|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 160520.0,
+          "alloc": 185538
+        },
+        "net8": {
+          "median_us": 160510.0,
+          "alloc": 185405
+        },
+        "net48": {
+          "median_us": 160960.0,
+          "alloc": 315392
+        }
+      },
+      "ParallelWorkflows|ConcurrentWorkflowCount=8|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 160470.0,
+          "alloc": 185477
+        },
+        "net8": {
+          "median_us": 160430.0,
+          "alloc": 185354
+        },
+        "net48": {
+          "median_us": 160890.0,
+          "alloc": 315392
+        }
+      },
+      "SharedResourceConcurrency|ConcurrentWorkflowCount=8|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 160530.0,
+          "alloc": 187924
+        },
+        "net8": {
+          "median_us": 160540.0,
+          "alloc": 187791
+        },
+        "net48": {
+          "median_us": 160930.0,
+          "alloc": 342016
+        }
+      },
+      "TaskBasedConcurrency|ConcurrentWorkflowCount=8|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 160610.0,
+          "alloc": 184555
+        },
+        "net8": {
+          "median_us": 160620.0,
+          "alloc": 184432
+        },
+        "net48": {
+          "median_us": 160830.0,
+          "alloc": 313344
+        }
+      },
+      "ConcurrentDataAccess|ConcurrentWorkflowCount=8|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 160410.0,
+          "alloc": 238858
+        },
+        "net8": {
+          "median_us": 160520.0,
+          "alloc": 238704
+        },
+        "net48": {
+          "median_us": 160750.0,
+          "alloc": 348160
+        }
+      },
+      "HighContentionScenario|ConcurrentWorkflowCount=8|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 1282120.0,
+          "alloc": 175861
+        },
+        "net8": {
+          "median_us": 1282170.0,
+          "alloc": 175738
+        },
+        "net48": {
+          "median_us": 1288270.0,
+          "alloc": 319488
+        }
+      },
+      "WorkflowChainConcurrency|ConcurrentWorkflowCount=8|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 481010.0,
+          "alloc": 551372
+        },
+        "net8": {
+          "median_us": 481280.0,
+          "alloc": 550707
+        },
+        "net48": {
+          "median_us": 482220.0,
+          "alloc": 950272
+        }
+      },
+      "SequentialWorkflows|ConcurrentWorkflowCount=8|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 3214380.0,
+          "alloc": 424069
+        },
+        "net8": {
+          "median_us": 3214390.0,
+          "alloc": 423936
+        },
+        "net48": {
+          "median_us": 3216970.0,
+          "alloc": 655360
+        }
+      },
+      "ConcurrentWorkflows|ConcurrentWorkflowCount=8|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 400750.0,
+          "alloc": 427141
+        },
+        "net8": {
+          "median_us": 400830.0,
+          "alloc": 427008
+        },
+        "net48": {
+          "median_us": 402020.0,
+          "alloc": 688128
+        }
+      },
+      "ParallelWorkflows|ConcurrentWorkflowCount=8|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 401010.0,
+          "alloc": 427069
+        },
+        "net8": {
+          "median_us": 400860.0,
+          "alloc": 426956
+        },
+        "net48": {
+          "median_us": 401670.0,
+          "alloc": 696320
+        }
+      },
+      "SharedResourceConcurrency|ConcurrentWorkflowCount=8|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 400820.0,
+          "alloc": 405207
+        },
+        "net8": {
+          "median_us": 400940.0,
+          "alloc": 405084
+        },
+        "net48": {
+          "median_us": 402500.0,
+          "alloc": 794624
+        }
+      },
+      "TaskBasedConcurrency|ConcurrentWorkflowCount=8|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 400600.0,
+          "alloc": 426158
+        },
+        "net8": {
+          "median_us": 400720.0,
+          "alloc": 426035
+        },
+        "net48": {
+          "median_us": 401060.0,
+          "alloc": 671744
+        }
+      },
+      "ConcurrentDataAccess|ConcurrentWorkflowCount=8|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 400360.0,
+          "alloc": 552099
+        },
+        "net8": {
+          "median_us": 401070.0,
+          "alloc": 551956
+        },
+        "net48": {
+          "median_us": 401930.0,
+          "alloc": 895283
+        }
+      },
+      "HighContentionScenario|ConcurrentWorkflowCount=8|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 3206310.0,
+          "alloc": 414525
+        },
+        "net8": {
+          "median_us": 3206850.0,
+          "alloc": 414402
+        },
+        "net48": {
+          "median_us": 3219630.0,
+          "alloc": 729088
+        }
+      },
+      "WorkflowChainConcurrency|ConcurrentWorkflowCount=8|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 1204790.0,
+          "alloc": 1275883
+        },
+        "net8": {
+          "median_us": 1204840.0,
+          "alloc": 1275504
+        },
+        "net48": {
+          "median_us": 1205880.0,
+          "alloc": 1990656
+        }
+      },
+      "SequentialWorkflows|ConcurrentWorkflowCount=16|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 1285940.0,
+          "alloc": 190167
+        },
+        "net8": {
+          "median_us": 1283440.0,
+          "alloc": 189911
+        },
+        "net48": {
+          "median_us": 1286690.0,
+          "alloc": 327680
+        }
+      },
+      "ConcurrentWorkflows|ConcurrentWorkflowCount=16|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 80160.0,
+          "alloc": 196188
+        },
+        "net8": {
+          "median_us": 80190.0,
+          "alloc": 195932
+        },
+        "net48": {
+          "median_us": 80390.0,
+          "alloc": 335872
+        }
+      },
+      "ParallelWorkflows|ConcurrentWorkflowCount=16|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 160460.0,
+          "alloc": 196679
+        },
+        "net8": {
+          "median_us": 160480.0,
+          "alloc": 196433
+        },
+        "net48": {
+          "median_us": 160670.0,
+          "alloc": 335872
+        }
+      },
+      "SharedResourceConcurrency|ConcurrentWorkflowCount=16|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 80230.0,
+          "alloc": 230123
+        },
+        "net8": {
+          "median_us": 80170.0,
+          "alloc": 229867
+        },
+        "net48": {
+          "median_us": 80440.0,
+          "alloc": 353423
+        }
+      },
+      "TaskBasedConcurrency|ConcurrentWorkflowCount=16|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 160520.0,
+          "alloc": 194744
+        },
+        "net8": {
+          "median_us": 160650.0,
+          "alloc": 194488
+        },
+        "net48": {
+          "median_us": 160800.0,
+          "alloc": 337920
+        }
+      },
+      "ConcurrentDataAccess|ConcurrentWorkflowCount=16|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 80130.0,
+          "alloc": 231843
+        },
+        "net8": {
+          "median_us": 80280.0,
+          "alloc": 231720
+        },
+        "net48": {
+          "median_us": 80310.0,
+          "alloc": 416245
+        }
+      },
+      "HighContentionScenario|ConcurrentWorkflowCount=16|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 1281970.0,
+          "alloc": 202844
+        },
+        "net8": {
+          "median_us": 1282350.0,
+          "alloc": 202588
+        },
+        "net48": {
+          "median_us": 1288130.0,
+          "alloc": 344064
+        }
+      },
+      "WorkflowChainConcurrency|ConcurrentWorkflowCount=16|OperationsPerWorkflow=5": {
+        "net10": {
+          "median_us": 240840.0,
+          "alloc": 578293
+        },
+        "net8": {
+          "median_us": 240830.0,
+          "alloc": 577525
+        },
+        "net48": {
+          "median_us": 241080.0,
+          "alloc": 981473
+        }
+      },
+      "SequentialWorkflows|ConcurrentWorkflowCount=16|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 2570190.0,
+          "alloc": 364636
+        },
+        "net8": {
+          "median_us": 2570750.0,
+          "alloc": 364380
+        },
+        "net48": {
+          "median_us": 2574110.0,
+          "alloc": 606208
+        }
+      },
+      "ConcurrentWorkflows|ConcurrentWorkflowCount=16|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 160450.0,
+          "alloc": 370647
+        },
+        "net8": {
+          "median_us": 160620.0,
+          "alloc": 370391
+        },
+        "net48": {
+          "median_us": 160480.0,
+          "alloc": 622592
+        }
+      },
+      "ParallelWorkflows|ConcurrentWorkflowCount=16|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 321150.0,
+          "alloc": 371189
+        },
+        "net8": {
+          "median_us": 321140.0,
+          "alloc": 371947
+        },
+        "net48": {
+          "median_us": 321530.0,
+          "alloc": 630784
+        }
+      },
+      "SharedResourceConcurrency|ConcurrentWorkflowCount=16|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 160520.0,
+          "alloc": 375275
+        },
+        "net8": {
+          "median_us": 160530.0,
+          "alloc": 375019
+        },
+        "net48": {
+          "median_us": 161120.0,
+          "alloc": 667648
+        }
+      },
+      "TaskBasedConcurrency|ConcurrentWorkflowCount=16|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 320720.0,
+          "alloc": 369285
+        },
+        "net8": {
+          "median_us": 321000.0,
+          "alloc": 369029
+        },
+        "net48": {
+          "median_us": 321480.0,
+          "alloc": 630784
+        }
+      },
+      "ConcurrentDataAccess|ConcurrentWorkflowCount=16|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 160380.0,
+          "alloc": 449331
+        },
+        "net8": {
+          "median_us": 160430.0,
+          "alloc": 449536
+        },
+        "net48": {
+          "median_us": 160700.0,
+          "alloc": 682577
+        }
+      },
+      "HighContentionScenario|ConcurrentWorkflowCount=16|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 2565870.0,
+          "alloc": 351191
+        },
+        "net8": {
+          "median_us": 2566710.0,
+          "alloc": 350935
+        },
+        "net48": {
+          "median_us": 2576510.0,
+          "alloc": 638976
+        }
+      },
+      "WorkflowChainConcurrency|ConcurrentWorkflowCount=16|OperationsPerWorkflow=10": {
+        "net10": {
+          "median_us": 481040.0,
+          "alloc": 1101813
+        },
+        "net8": {
+          "median_us": 480910.0,
+          "alloc": 1101045
+        },
+        "net48": {
+          "median_us": 482060.0,
+          "alloc": 1867776
+        }
+      },
+      "SequentialWorkflows|ConcurrentWorkflowCount=16|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 6427710.0,
+          "alloc": 847831
+        },
+        "net8": {
+          "median_us": 6427170.0,
+          "alloc": 847575
+        },
+        "net48": {
+          "median_us": 6435990.0,
+          "alloc": 1294336
+        }
+      },
+      "ConcurrentWorkflows|ConcurrentWorkflowCount=16|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 400150.0,
+          "alloc": 853852
+        },
+        "net8": {
+          "median_us": 400710.0,
+          "alloc": 853596
+        },
+        "net48": {
+          "median_us": 401540.0,
+          "alloc": 1335296
+        }
+      },
+      "ParallelWorkflows|ConcurrentWorkflowCount=16|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 802330.0,
+          "alloc": 854394
+        },
+        "net8": {
+          "median_us": 802830.0,
+          "alloc": 854149
+        },
+        "net48": {
+          "median_us": 803090.0,
+          "alloc": 1351680
+        }
+      },
+      "SharedResourceConcurrency|ConcurrentWorkflowCount=16|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 400790.0,
+          "alloc": 809840
+        },
+        "net8": {
+          "median_us": 401680.0,
+          "alloc": 809584
+        },
+        "net48": {
+          "median_us": 402060.0,
+          "alloc": 1556480
+        }
+      },
+      "TaskBasedConcurrency|ConcurrentWorkflowCount=16|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 802660.0,
+          "alloc": 852766
+        },
+        "net8": {
+          "median_us": 802910.0,
+          "alloc": 852234
+        },
+        "net48": {
+          "median_us": 800720.0,
+          "alloc": 1351680
+        }
+      },
+      "ConcurrentDataAccess|ConcurrentWorkflowCount=16|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 400740.0,
+          "alloc": 1120286
+        },
+        "net8": {
+          "median_us": 400290.0,
+          "alloc": 1120747
+        },
+        "net48": {
+          "median_us": 400900.0,
+          "alloc": 1590036
+        }
+      },
+      "HighContentionScenario|ConcurrentWorkflowCount=16|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 6415710.0,
+          "alloc": 828508
+        },
+        "net8": {
+          "median_us": 6417280.0,
+          "alloc": 828252
+        },
+        "net48": {
+          "median_us": 6439460.0,
+          "alloc": 1449984
+        }
+      },
+      "WorkflowChainConcurrency|ConcurrentWorkflowCount=16|OperationsPerWorkflow=25": {
+        "net10": {
+          "median_us": 1204490.0,
+          "alloc": 2551418
+        },
+        "net8": {
+          "median_us": 1204290.0,
+          "alloc": 2550650
+        },
+        "net48": {
+          "median_us": 1205970.0,
+          "alloc": 3956736
+        }
+      }
+    },
+    "PersistenceBenchmark": {
+      "SaveSnapshot|OperationCount=5": {
+        "net10": {
+          "median_us": 0.305,
+          "alloc": 984
+        },
+        "net8": {
+          "median_us": 0.37810000000000005,
+          "alloc": 1112
+        },
+        "net48": {
+          "median_us": 0.69,
+          "alloc": 1115
+        }
+      },
+      "LoadSnapshot|OperationCount=5": {
+        "net10": {
+          "median_us": 0.2774,
+          "alloc": 1072
+        },
+        "net8": {
+          "median_us": 0.37960000000000005,
+          "alloc": 1072
+        },
+        "net48": {
+          "median_us": 0.6077,
+          "alloc": 1091
+        }
+      },
+      "ConditionalSave|OperationCount=5": {
+        "net10": {
+          "median_us": 0.3028,
+          "alloc": 1032
+        },
+        "net8": {
+          "median_us": 0.421,
+          "alloc": 1032
+        },
+        "net48": {
+          "median_us": 0.7323,
+          "alloc": 1123
+        }
+      },
+      "WorkflowRunWithoutCheckpointing|OperationCount=5": {
+        "net10": {
+          "median_us": 3.1961999999999997,
+          "alloc": 3000
+        },
+        "net8": {
+          "median_us": 3.8341999999999996,
+          "alloc": 3000
+        },
+        "net48": {
+          "median_us": 8.414100000000001,
+          "alloc": 3458
+        }
+      },
+      "WorkflowRunWithCheckpointing|OperationCount=5": {
+        "net10": {
+          "median_us": 9.0289,
+          "alloc": 11464
+        },
+        "net8": {
+          "median_us": 10.883799999999999,
+          "alloc": 12104
+        },
+        "net48": {
+          "median_us": 22.6598,
+          "alloc": 12670
+        }
+      }
+    },
+    "InstancesBenchmark": {
+      "StartAndWaitInstance": {
+        "net10": {
+          "median_us": 108.45,
+          "alloc": 31631
+        },
+        "net8": {
+          "median_us": 188.7,
+          "alloc": 40192
+        },
+        "net48": {
+          "median_us": 155.8,
+          "alloc": 32768
+        }
+      },
+      "SignalWaitingInstance": {
+        "net10": {
+          "median_us": 63.8,
+          "alloc": 16834
+        },
+        "net8": {
+          "median_us": 64.4,
+          "alloc": 16803
+        },
+        "net48": {
+          "median_us": 44.6,
+          "alloc": 16384
+        }
+      },
+      "PublishSignalFanOut": {
+        "net10": {
+          "median_us": 291.8,
+          "alloc": 124672
+        },
+        "net8": {
+          "median_us": 294.1,
+          "alloc": 124528
+        },
+        "net48": {
+          "median_us": 235.15,
+          "alloc": 163840
+        }
+      }
+    }
+  }
+}

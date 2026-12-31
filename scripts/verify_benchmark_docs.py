@@ -23,6 +23,12 @@ FORBIDDEN_PATTERNS: list[tuple[str, str]] = [
     (r"6[–-]575", "stale memory band"),
     (r"511x", "stale peak ratio"),
     (r"-f net10\.0 -f net10\.0", "duplicated -f net10.0 in reproduction command"),
+    (r"September 2026 run", "stale benchmark run month in include"),
+    (r"September 2026 \(2\.2\.0\) run", "stale September competitive publish reference"),
+    (r"still report the 2\.2\.0 run", "stale 2.2.0 tables note (use December 2026 / 2.3.0)"),
+    (r"Last updated:\*\* September 2026", "stale comparative benchmark readme date"),
+    (r"No published medians yet", "stale internal benchmark readme"),
+    (r"2\.3\.0 numbers will be published", "stale pending 2.3.0 note"),
 ]
 
 ALLOWLIST_SUBSTRINGS = [
@@ -194,6 +200,69 @@ def verify_state_machine_vcharts(comp: dict) -> list[str]:
     return errors
 
 
+def verify_internal_extract(payload: dict) -> list[str]:
+    errors: list[str] = []
+    fresh = ex.extract_internal()
+    internal = payload.get("internal", {})
+    for bench in (
+        "OperationPerformanceBenchmark",
+        "WorkflowThroughputBenchmark",
+        "MemoryAllocationBenchmark",
+        "ConcurrencyBenchmark",
+        "PersistenceBenchmark",
+        "InstancesBenchmark",
+    ):
+        if bench not in fresh:
+            errors.append(f"missing internal benchmark in extract: {bench}")
+            continue
+        if bench not in internal:
+            errors.append(f"missing internal benchmark in json: {bench}")
+            continue
+        if len(fresh[bench]) != len(internal[bench]):
+            errors.append(f"{bench}: key count json={len(internal[bench])} extract={len(fresh[bench])}")
+    for bn in ("PersistenceBenchmark", "InstancesBenchmark"):
+        if bn not in internal:
+            continue
+        sample_key = next(iter(internal[bn]))
+        for field in ("median_us",):
+            a = internal[bn][sample_key].get("net10", {}).get(field)
+            b = fresh[bn][sample_key].get("net10", {}).get(field)
+            if a is not None and b is not None and abs(a - b) > US_TOL:
+                errors.append(f"{bn} {sample_key} net10 {field}: json={a} extract={b}")
+    return errors
+
+
+def verify_internal_doc_sections() -> list[str]:
+    errors: list[str] = []
+    path = ROOT / "docs" / "performance" / "internal-benchmarks.md"
+    if not path.is_file():
+        return [f"missing {path}"]
+    text = path.read_text(encoding="utf-8")
+    for needle in (
+        "## Persistence and checkpointing",
+        "## Instances extension",
+        "SaveSnapshot",
+        "PublishSignalFanOut",
+        "**Version**: 2.3.0",
+    ):
+        if needle not in text:
+            errors.append(f"internal-benchmarks.md: expected {needle!r}")
+    return errors
+
+
+def verify_competitive_memory_vchart(comp: dict) -> list[str]:
+    errors: list[str] = []
+    path = ROOT / "docs" / "performance" / "competitive-analysis.md"
+    if not path.is_file():
+        return [f"missing {path}"]
+    text = path.read_text(encoding="utf-8")
+    c = comp["scenarios"]["5"]["canonical"]["net10"]
+    wf = ex.format_bytes(c["wf_alloc"])
+    if wf not in text:
+        errors.append(f"competitive-analysis.md: concurrent memory vchart missing WF {wf}")
+    return errors
+
+
 def verify_memory_summary_table(comp: dict) -> list[str]:
     errors: list[str] = []
     path = ROOT / "docs/performance/competitive-analysis.md"
@@ -247,11 +316,14 @@ def main() -> int:
     comp = payload["comparative"]
 
     errors.extend(verify_csv_matches_extract(comp))
+    errors.extend(verify_internal_extract(payload))
+    errors.extend(verify_internal_doc_sections())
     errors.extend(verify_benchmark_data_include(comp))
     errors.extend(verify_speed_advantage_columns(comp))
     errors.extend(verify_headlines(comp))
     errors.extend(verify_forbidden_tokens())
     errors.extend(verify_state_machine_vcharts(comp))
+    errors.extend(verify_competitive_memory_vchart(comp))
     errors.extend(verify_memory_summary_table(comp))
     errors.extend(verify_reproduction_commands())
 
