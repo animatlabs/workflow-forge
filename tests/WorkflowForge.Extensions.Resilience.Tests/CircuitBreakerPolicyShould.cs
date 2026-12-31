@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using WorkflowForge.Abstractions;
+using WorkflowForge.Exceptions;
 using WorkflowForge.Extensions.Resilience.Abstractions;
 using WorkflowForge.Extensions.Resilience.Configurations;
 
@@ -166,6 +167,20 @@ public class CircuitBreakerPolicyShould
             policy.ExecuteAsync(() => throw new OperationCanceledException(cts.Token), cts.Token));
 
         Assert.Equal(CircuitBreakerState.Closed, policy.State);
+    }
+
+    [Fact]
+    public async Task NotCountWorkflowPauseAsFailure()
+    {
+        var settings = ActiveSettings();
+        settings.FailureThreshold = 1;
+        using var policy = new CircuitBreakerPolicy(settings, new FakeTimeProvider());
+
+        await Assert.ThrowsAsync<WorkflowPausedException>(() =>
+            policy.ExecuteAsync(() => throw new WorkflowPausedException("continue")));
+
+        Assert.Equal(CircuitBreakerState.Closed, policy.State);
+        Assert.Equal("ok", await policy.ExecuteAsync(() => Task.FromResult("ok")));
     }
 
     [Fact]

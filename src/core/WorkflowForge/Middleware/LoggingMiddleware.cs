@@ -67,7 +67,7 @@ namespace WorkflowForge.Middleware
             if (_options.LogDataPayloads && inputData != null)
             {
                 middlewareProperties["InputDataType"] = inputData.GetType().Name;
-                middlewareProperties["InputData"] = inputData.ToString() ?? FoundryPropertyKeys.NullDisplayValue;
+                middlewareProperties["InputData"] = SafeToString(inputData);
             }
 
             using var middlewareScope = _logger.BeginScope("MiddlewareExecution", middlewareProperties);
@@ -93,7 +93,7 @@ namespace WorkflowForge.Middleware
                         var resultProperties = new Dictionary<string, string>
                         {
                             ["ResultType"] = result.GetType().Name,
-                            ["Result"] = result.ToString() ?? FoundryPropertyKeys.NullDisplayValue
+                            ["Result"] = SafeToString(result)
                         };
                         using var resultScope = _logger.BeginScope("OperationResult", resultProperties);
                         _logger.LogTrace(WorkflowLogMessageConstants.MiddlewareExecutionCompleted);
@@ -124,6 +124,18 @@ namespace WorkflowForge.Middleware
 
                 _logger.LogError(errorProperties, ex, WorkflowLogMessageConstants.MiddlewareExecutionFailed);
                 throw;
+            }
+        }
+
+        private static string SafeToString(object value)
+        {
+            try
+            {
+                return value.ToString() ?? FoundryPropertyKeys.NullDisplayValue;
+            }
+            catch (Exception)
+            {
+                return $"<{value.GetType().Name} ToString failed>";
             }
         }
     }

@@ -160,6 +160,7 @@ public class PaymentResult
 ```csharp
 // Operations/ValidateOrderOperation.cs
 using WorkflowForge;
+using WorkflowForge.Extensions;
 using WorkflowForge.Operations;
 
 public class ValidateOrderOperation : WorkflowOperationBase
@@ -207,6 +208,7 @@ public class ValidateOrderOperation : WorkflowOperationBase
 ```csharp
 // Operations/ProcessPaymentOperation.cs
 using WorkflowForge;
+using WorkflowForge.Extensions;
 using WorkflowForge.Operations;
 
 public class ProcessPaymentOperation : WorkflowOperationBase
@@ -267,6 +269,7 @@ public class ProcessPaymentOperation : WorkflowOperationBase
 ```csharp
 // Operations/FulfillOrderOperation.cs
 using WorkflowForge;
+using WorkflowForge.Extensions;
 using WorkflowForge.Operations;
 
 public class FulfillOrderOperation : WorkflowOperationBase

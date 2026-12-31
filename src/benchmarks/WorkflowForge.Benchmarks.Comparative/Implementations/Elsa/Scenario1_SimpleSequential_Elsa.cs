@@ -16,6 +16,7 @@ public class Scenario1_SimpleSequential_Elsa : IWorkflowScenario
     private readonly ScenarioParameters _parameters;
     private IServiceProvider _serviceProvider = null!;
     private IWorkflowRunner _workflowRunner = null!;
+    private SimpleSequentialWorkflow _workflow = null!;
 
     public string Name => "Simple Sequential Workflow";
     public string Description => $"Execute {_parameters.OperationCount} simple sequential operations";
@@ -35,26 +36,22 @@ public class Scenario1_SimpleSequential_Elsa : IWorkflowScenario
 
         _serviceProvider = services.BuildServiceProvider();
         _workflowRunner = _serviceProvider.GetRequiredService<IWorkflowRunner>();
+        _workflow = new SimpleSequentialWorkflow { OperationCount = _parameters.OperationCount };
 
         return Task.CompletedTask;
     }
 
     public async Task<ScenarioResult> ExecuteAsync()
     {
-        // Create a simple workflow
-        var workflow = new SimpleSequentialWorkflow
-        {
-            OperationCount = _parameters.OperationCount
-        };
-
         // Run the workflow
-        var result = await _workflowRunner.RunAsync(workflow);
+        _workflow.ExecutedCount = 0;
+        var result = await _workflowRunner.RunAsync(_workflow);
 
         return new ScenarioResult
         {
             Success = result.WorkflowState.Status == WorkflowStatus.Finished,
-            OperationsExecuted = workflow.ExecutedCount,
-            OutputData = $"Completed {workflow.ExecutedCount} operations",
+            OperationsExecuted = _workflow.ExecutedCount,
+            OutputData = $"Completed {_workflow.ExecutedCount} operations",
             Metadata = {
                 ["FrameworkName"] = "Elsa",
                 ["WorkflowInstanceId"] = result.WorkflowState.Id

@@ -73,6 +73,24 @@ namespace WorkflowForge.Extensions.Resilience.Polly
             }
         }
 
+        /// <summary>Executes an operation with the cancellation token supplied by each Polly attempt.</summary>
+        public Task ExecuteAsync(Func<CancellationToken, Task> operation, CancellationToken cancellationToken = default)
+        {
+            if (operation == null) throw new ArgumentNullException(nameof(operation));
+            return ExecuteTokenAwareAsync(operation, cancellationToken);
+        }
+
+        private async Task ExecuteTokenAwareAsync(Func<CancellationToken, Task> operation, CancellationToken cancellationToken)
+        {
+            try
+            {
+                await _pipeline.ExecuteAsync(async ct => { await operation(ct).ConfigureAwait(false); return 0; }, cancellationToken).ConfigureAwait(false);
+            }
+            catch (BrokenCircuitException ex) { throw new CircuitBreakerOpenException("Circuit breaker is open", ex); }
+            catch (TimeoutRejectedException) { throw; }
+            catch (WorkflowPausedException) { throw; }
+        }
+
         /// <inheritdoc />
         public async Task<T> ExecuteAsync<T>(Func<Task<T>> operation, CancellationToken cancellationToken = default)
         {
@@ -106,6 +124,27 @@ namespace WorkflowForge.Extensions.Resilience.Polly
                 _logger?.LogError(ex, "Operation failed after resilience policies were applied");
                 throw;
             }
+        }
+
+        /// <summary>Executes a result-producing operation with Polly's per-attempt cancellation token.</summary>
+        public async Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> operation, CancellationToken cancellationToken = default)
+        {
+            if (operation == null) throw new ArgumentNullException(nameof(operation));
+            try
+            {
+                return await _pipeline.ExecuteAsync(ct => operation(ct), cancellationToken).ConfigureAwait(false);
+            }
+            catch (BrokenCircuitException ex)
+            {
+                _logger?.LogWarning(ex, "Circuit breaker is open, operation blocked");
+                throw new CircuitBreakerOpenException("Circuit breaker is open", ex);
+            }
+            catch (TimeoutRejectedException ex)
+            {
+                _logger?.LogError(ex, "Operation timed out");
+                throw;
+            }
+            catch (WorkflowPausedException) { throw; }
         }
 
         /// <inheritdoc />

@@ -62,6 +62,11 @@ namespace WorkflowForge.Extensions.Persistence.Recovery
             foundry.BindPersistenceSnapshotKeys(foundryKey, workflowKey);
             smith.EnableCompensationCheckpointing(provider);
 
+            if (!options.AttemptResume)
+            {
+                await provider.DeleteAsync(foundryKey, workflowKey, cancellationToken).ConfigureAwait(false);
+            }
+
             if (options.AttemptResume && await TryResumeFromSnapshotAsync(
                 provider,
                 coordinator: new RecoveryCoordinator(provider, foundry.Logger, options),

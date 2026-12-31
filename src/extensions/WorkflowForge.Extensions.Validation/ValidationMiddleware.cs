@@ -73,6 +73,7 @@ namespace WorkflowForge.Extensions.Validation
                 if (_options.StoreValidationResults)
                 {
                     foundry.Properties[FoundryPropertyKeys.ValidationStatus] = "Success";
+                    foundry.Properties.TryRemove(FoundryPropertyKeys.ValidationErrors, out _);
                 }
                 return await next(cancellationToken).ConfigureAwait(false);
             }

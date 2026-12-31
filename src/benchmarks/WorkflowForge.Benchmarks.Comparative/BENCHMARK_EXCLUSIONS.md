@@ -2,7 +2,7 @@
 
 ![WorkflowForge](https://raw.githubusercontent.com/animatlabs/workflow-forge/main/icon.png)
 
-**Last updated:** March 2026
+**Last updated:** December 2026
 
 ## Scenario 8: complete lifecycle (Workflow Core omitted)
 
@@ -28,7 +28,7 @@ Workflow Core uses **background worker threads**:
 
 #### Effect on the benchmark
 
-Scenario 8 runs **50** lifecycle iterations.
+The current BenchmarkDotNet operation performs one lifecycle invocation. The 50-iteration measurements below describe an earlier experiment and are not measurements from the current harness.
 
 **Workflow Core time includes:**
 
@@ -49,7 +49,7 @@ Scenario 8 runs **50** lifecycle iterations.
 
 #### What we saw
 
-Workflow Core Scenario 8 landed north of **220 μs** per iteration versus **2–5 μs** for the lighter stacks, pushed multi-minute runs for 10 iterations per job, and sometimes stalled in **OverheadJitting** because thread startup dominated.
+In the earlier experiment, Workflow Core's host startup and shutdown dominated the measured operation. Those historical figures do not describe the current Scenario 8 results.
 
 #### Design choice, not a bug
 

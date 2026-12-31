@@ -230,6 +230,22 @@ public class ServiceCollectionExtensionsShould
     }
 
     [Fact]
+    public void CreateSeparateSmiths_GivenDifferentWorkflowScopes()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IWorkflowForgeLogger>(_ => new ConsoleLogger("Test"));
+        services.AddWorkflowForge();
+        services.AddWorkflowSmith();
+        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        using var firstScope = provider.CreateScope();
+        using var secondScope = provider.CreateScope();
+
+        Assert.NotSame(
+            firstScope.ServiceProvider.GetRequiredService<IWorkflowSmith>(),
+            secondScope.ServiceProvider.GetRequiredService<IWorkflowSmith>());
+    }
+
+    [Fact]
     public void Throw_GivenAddWorkflowSmithWithoutLogger()
     {
         var services = new ServiceCollection();

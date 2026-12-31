@@ -63,7 +63,7 @@ The engine optimizes for **low-latency in-process orchestration**:
 - **Property bag data flow**: no per-step serialization or reflection on that path.
 - **No host-owned worker pool**: parallelism is explicit (`ForEachWorkflowOperation`, your schedulers).
 
-On .NET 10, 8, and .NET Framework 4.8 the comparative harness reports **1-785x faster wall times** and **1–533x lower allocations** than Workflow Core and Elsa for the scripted scenarios we mirrored. Ratios are tied to those scripts and hardware, not every app.
+On .NET 10, 8, and .NET Framework 4.8 the comparative harness reports **1-785x faster wall times** and **1–1633x lower allocation deltas** than Workflow Core and Elsa for the scripted scenarios we mirrored. Ratios are tied to those scripts and hardware, not every app.
 
 {% if site.url %}
 <div class="perf-stats">
@@ -72,7 +72,7 @@ On .NET 10, 8, and .NET Framework 4.8 the comparative harness reports **1-785x f
     <div class="perf-stat-label">Faster (State Transitions vs Elsa)</div>
   </div>
   <div class="perf-stat">
-    <div class="perf-stat-value">533x</div>
+    <div class="perf-stat-value">1633x</div>
     <div class="perf-stat-label">Less Memory</div>
   </div>
   <div class="perf-stat">

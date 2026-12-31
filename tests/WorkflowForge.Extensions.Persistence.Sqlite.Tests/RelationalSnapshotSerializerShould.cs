@@ -70,17 +70,15 @@ public class RelationalSnapshotSerializerShould
     }
 
     [Fact]
-    public void FallBackToString_GivenUnserializableValue()
+    public void ThrowWithPropertyName_GivenUnserializableValue()
     {
         var snapshot = new WorkflowExecutionSnapshot
         {
             Properties = new Dictionary<string, object?> { ["runtimeType"] = typeof(string) },
         };
 
-        var restored = RelationalSnapshotSerializer.Deserialize(RelationalSnapshotSerializer.Serialize(snapshot));
-
-        // System.Type cannot be JSON-serialized; the lossy fallback keeps its ToString() form.
-        Assert.Equal("System.String", restored.Properties["runtimeType"]);
+        var exception = Assert.Throws<InvalidOperationException>(() => RelationalSnapshotSerializer.Serialize(snapshot));
+        Assert.Contains("runtimeType", exception.Message);
     }
 
     [Fact]
@@ -98,9 +96,7 @@ public class RelationalSnapshotSerializerShould
             }
             """;
 
-        var restored = RelationalSnapshotSerializer.Deserialize(json);
-
-        Assert.Equal("42", restored.Properties["gone"]);
+        Assert.Throws<InvalidOperationException>(() => RelationalSnapshotSerializer.Deserialize(json));
     }
 
     [Fact]
@@ -123,7 +119,7 @@ public class RelationalSnapshotSerializerShould
     }
 
     [Fact]
-    public void FallBackToLossyValue_GivenObjectCycle()
+    public void ThrowWithPropertyName_GivenObjectCycle()
     {
         var cyclic = new System.Collections.Generic.Dictionary<string, object?>();
         cyclic["self"] = cyclic;
@@ -136,9 +132,7 @@ public class RelationalSnapshotSerializerShould
             Properties = new System.Collections.Generic.Dictionary<string, object?> { ["cycle"] = cyclic },
         };
 
-        var json = RelationalSnapshotSerializer.Serialize(snapshot);
-        var restored = RelationalSnapshotSerializer.Deserialize(json);
-
-        Assert.NotNull(restored.Properties["cycle"]);
+        var exception = Assert.Throws<InvalidOperationException>(() => RelationalSnapshotSerializer.Serialize(snapshot));
+        Assert.Contains("cycle", exception.Message);
     }
 }

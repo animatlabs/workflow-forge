@@ -1,3 +1,5 @@
+using System;
+
 namespace WorkflowForge.Extensions.Persistence.Relational
 {
     /// <summary>
@@ -30,5 +32,11 @@ namespace WorkflowForge.Extensions.Persistence.Relational
         /// promoting any property (the status column stays empty and status queries return nothing).
         /// </summary>
         public string? StatusPropertyKey { get; set; } = DefaultStatusPropertyKey;
+
+        /// <summary>
+        /// Optional best-effort notification for a snapshot row that could not be deserialized
+        /// during a status query. Callback exceptions are ignored so other valid rows are returned.
+        /// </summary>
+        public Action<Guid, Guid, Exception>? OnMalformedSnapshot { get; set; }
     }
 }

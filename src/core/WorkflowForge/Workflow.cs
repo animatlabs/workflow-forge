@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
 using WorkflowForge.Abstractions;
 
 namespace WorkflowForge
@@ -17,6 +18,8 @@ namespace WorkflowForge
         public IReadOnlyList<IWorkflowOperation> Operations { get; }
         public IReadOnlyDictionary<string, object?> Properties { get; }
         public DateTimeOffset CreatedAt { get; }
+        private readonly IReadOnlyCollection<IWorkflowOperation> _borrowedOperations;
+        private bool _disposed;
 
         public Workflow(
             string name,
@@ -24,6 +27,7 @@ namespace WorkflowForge
             string version,
             IList<IWorkflowOperation> operations,
             IDictionary<string, object?> properties,
+            IReadOnlyCollection<IWorkflowOperation>? borrowedOperations = null,
             ISystemTimeProvider? timeProvider = null)
         {
             var time = timeProvider ?? SystemTimeProvider.Instance;
@@ -34,17 +38,29 @@ namespace WorkflowForge
             Operations = new ReadOnlyCollection<IWorkflowOperation>(
                 new List<IWorkflowOperation>(operations ?? throw new ArgumentNullException(nameof(operations))));
             Properties = new Dictionary<string, object?>(properties ?? throw new ArgumentNullException(nameof(properties)));
+            _borrowedOperations = borrowedOperations ?? Array.Empty<IWorkflowOperation>();
             CreatedAt = time.UtcNow;
         }
 
         public void Dispose()
         {
+            if (_disposed)
+                return;
+            _disposed = true;
+
             // Best-effort teardown: a throwing operation must not abort the loop and leak the
             // operations after it. Every operation is disposed, then all failures surface
             // together as an AggregateException.
             List<Exception>? failures = null;
+            var disposedOperations = new List<IWorkflowOperation>();
             foreach (var operation in Operations)
             {
+                if (operation == null || _borrowedOperations.Any(borrowed => ReferenceEquals(borrowed, operation))
+                    || disposedOperations.Any(disposed => ReferenceEquals(disposed, operation)))
+                    continue;
+
+                disposedOperations.Add(operation);
+
                 try
                 {
                     operation?.Dispose();

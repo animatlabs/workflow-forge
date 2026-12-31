@@ -111,6 +111,7 @@ public class AuditOptionBehaviourShould
 
         var completed = provider.Entries.Last(e => e.EventType == AuditEventType.OperationCompleted);
         Assert.False(completed.Metadata.ContainsKey("InitiatedBy"));
+        Assert.Null(completed.InitiatedBy);
     }
 
     [Fact]

@@ -425,7 +425,10 @@ namespace WorkflowForge
                 .ToArray();
             foreach (var key in timeoutKeys)
             {
-                Properties.TryRemove(key, out _);
+                // A TimeSpan under this key is a caller-provided override. Other values are
+                // stale timeout bookkeeping left by an earlier run.
+                if (!Properties.TryGetValue(key, out var value) || value is not TimeSpan)
+                    Properties.TryRemove(key, out _);
             }
         }
 

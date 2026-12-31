@@ -259,7 +259,14 @@ public static class Program
             Console.WriteLine();
             Console.Write("Enter your choice: ");
 
-            var input = Console.ReadLine()?.Trim().ToUpperInvariant();
+            var rawInput = Console.ReadLine();
+            if (rawInput == null)
+            {
+                running = false;
+                break;
+            }
+
+            var input = rawInput.Trim().ToUpperInvariant();
 
             if (string.IsNullOrEmpty(input))
             {

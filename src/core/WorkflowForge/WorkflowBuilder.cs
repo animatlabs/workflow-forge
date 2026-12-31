@@ -18,6 +18,8 @@ namespace WorkflowForge
         private readonly List<IWorkflowOperation> _operations = new();
         private ReadOnlyCollection<IWorkflowOperation>? _cachedOperations;
         private readonly IServiceProvider? _serviceProvider;
+        private readonly HashSet<IWorkflowOperation> _diOwnedOperations = new();
+        private bool _built;
 
         private string? _name;
         private string? _description;
@@ -204,6 +206,7 @@ namespace WorkflowForge
             var operation = (IWorkflowOperation)_serviceProvider.GetService(typeof(T))
                 ?? throw new InvalidOperationException($"Unable to resolve operation of type {typeof(T).Name} from service provider.");
 
+            _diOwnedOperations.Add(operation);
             return AddOperation(operation);
         }
 
@@ -296,19 +299,24 @@ namespace WorkflowForge
         /// <exception cref="InvalidOperationException">Thrown when the workflow configuration is invalid.</exception>
         public IWorkflow Build()
         {
+            if (_built)
+                throw new InvalidOperationException("A workflow builder can only build once. Create a new builder for another workflow.");
+
             if (string.IsNullOrWhiteSpace(_name))
                 throw new InvalidOperationException("Workflow name is required. Call WithName() before building.");
 
             if (_operations.Count == 0)
                 throw new InvalidOperationException("At least one operation is required. Add operations using AddOperation() before building.");
 
-            return new Workflow(
+            var workflow = new Workflow(
                 name: _name!,
                 description: _description,
                 version: _version,
                 operations: new List<IWorkflowOperation>(_operations),
-                properties: new Dictionary<string, object?>()
-            );
+                properties: new Dictionary<string, object?>(),
+                borrowedOperations: _diOwnedOperations);
+            _built = true;
+            return workflow;
         }
 
         /// <summary>

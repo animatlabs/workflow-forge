@@ -117,6 +117,7 @@ namespace WorkflowForge.Operations
                 var conditionResult = await _condition(inputData, foundry, cancellationToken).ConfigureAwait(false);
                 _conditionResultsByFoundry.Remove(foundry);
                 _conditionResultsByFoundry.Add(foundry, conditionResult);
+                foundry.Properties[GetBranchPropertyKey()] = conditionResult;
 
                 if (conditionResult)
                 {
@@ -152,7 +153,16 @@ namespace WorkflowForge.Operations
             // Restore the branch this execution actually forged. When the foundry never forged
             // this operation (e.g. restore without a prior forge), no decision is recorded and
             // the false branch is the safe default.
-            if (_conditionResultsByFoundry.TryGetValue(foundry, out var storedResult) && storedResult is bool conditionResult && conditionResult)
+            var hasStoredResult = _conditionResultsByFoundry.TryGetValue(foundry, out var storedResult)
+                && storedResult is bool;
+            if (!hasStoredResult && foundry.Properties.TryGetValue(GetBranchPropertyKey(), out var persistedResult)
+                && persistedResult is bool persistedBranch)
+            {
+                storedResult = persistedBranch;
+                hasStoredResult = true;
+            }
+
+            if (hasStoredResult && storedResult is bool conditionResult && conditionResult)
             {
                 await _trueOperation.RestoreAsync(outputData, foundry, cancellationToken).ConfigureAwait(false);
             }
@@ -161,6 +171,8 @@ namespace WorkflowForge.Operations
                 await _falseOperation.RestoreAsync(outputData, foundry, cancellationToken).ConfigureAwait(false);
             }
         }
+
+        private string GetBranchPropertyKey() => $"WorkflowForge.Conditional.{Id:N}.Branch";
 
         /// <inheritdoc />
         protected override void Dispose(bool disposing)

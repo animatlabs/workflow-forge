@@ -17,7 +17,7 @@ Runnable console projects you can step through locally.
 ### Run it
 
 ```bash
-cd WorkflowForge.Samples.BasicConsole
+cd src/samples/WorkflowForge.Samples.BasicConsole
 dotnet run
 ```
 
@@ -51,7 +51,7 @@ Use the menu for a single sample or walk the list in order.
 ## Run everything
 
 ```bash
-cd WorkflowForge.Samples.BasicConsole
+cd src/samples/WorkflowForge.Samples.BasicConsole
 dotnet run
 # Choose 'A' in the menu for the full set
 ```

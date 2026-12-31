@@ -29,6 +29,10 @@ FORBIDDEN_PATTERNS: list[tuple[str, str]] = [
     (r"Last updated:\*\* September 2026", "stale comparative benchmark readme date"),
     (r"No published medians yet", "stale internal benchmark readme"),
     (r"2\.3\.0 numbers will be published", "stale pending 2.3.0 note"),
+    (r"108μs vs 7,464μs", "stale Scenario 8 row in comparative README"),
+    (r"533x lower allocations", "stale memory headline"),
+    (r"10 iterations provide statistical confidence", "unsupported statistical confidence claim"),
+    (r"All results meet statistical significance criteria", "unsupported blanket significance claim"),
 ]
 
 ALLOWLIST_SUBSTRINGS = [

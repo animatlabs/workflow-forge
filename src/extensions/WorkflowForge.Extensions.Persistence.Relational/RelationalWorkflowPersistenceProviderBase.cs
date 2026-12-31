@@ -20,7 +20,7 @@ namespace WorkflowForge.Extensions.Persistence.Relational
     /// idempotent DDL and the unique constraint on the schema-version table.
     /// </summary>
     public abstract class RelationalWorkflowPersistenceProviderBase :
-        IWorkflowPersistenceProvider, IWorkflowPersistenceConditionalSave
+        IWorkflowPersistenceProvider, IWorkflowPersistenceConditionalSave, IWorkflowInstanceQuery
     {
         /// <summary>
         /// Status value the Instances extension stores for an instance paused on a signal
@@ -42,11 +42,25 @@ namespace WorkflowForge.Extensions.Persistence.Relational
         {
             _options = options ?? new RelationalPersistenceOptions();
             if (string.IsNullOrWhiteSpace(_options.SnapshotsTableName)
-                || string.IsNullOrWhiteSpace(_options.SchemaVersionTableName))
+                || string.IsNullOrWhiteSpace(_options.SchemaVersionTableName)
+                || !IsIdentifier(_options.SnapshotsTableName)
+                || !IsIdentifier(_options.SchemaVersionTableName))
             {
                 throw new ArgumentException(
-                    "SnapshotsTableName and SchemaVersionTableName must be non-empty identifiers.");
+                    "SnapshotsTableName and SchemaVersionTableName must be valid unquoted SQL identifiers.");
             }
+        }
+
+        private static bool IsIdentifier(string value)
+        {
+            if (string.IsNullOrEmpty(value) || !(char.IsLetter(value[0]) || value[0] == '_'))
+                return false;
+            for (var i = 1; i < value.Length; i++)
+            {
+                if (!(char.IsLetterOrDigit(value[i]) || value[i] == '_'))
+                    return false;
+            }
+            return true;
         }
 
         /// <summary>Configuration this provider was created with.</summary>
@@ -338,12 +352,26 @@ namespace WorkflowForge.Extensions.Persistence.Relational
                 var workflowName = reader.GetString(2);
                 var nextOperationIndex = reader.GetInt32(3);
                 var propertiesJson = reader.GetString(4);
-                var snapshot = RelationalSnapshotSerializer.Deserialize(propertiesJson);
-                snapshot.FoundryExecutionId = foundryExecutionId;
-                snapshot.WorkflowId = workflowId;
-                snapshot.WorkflowName = workflowName;
-                snapshot.NextOperationIndex = nextOperationIndex;
-                results.Add(snapshot);
+                try
+                {
+                    var snapshot = RelationalSnapshotSerializer.Deserialize(propertiesJson);
+                    snapshot.FoundryExecutionId = foundryExecutionId;
+                    snapshot.WorkflowId = workflowId;
+                    snapshot.WorkflowName = workflowName;
+                    snapshot.NextOperationIndex = nextOperationIndex;
+                    results.Add(snapshot);
+                }
+                catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+                {
+                    try
+                    {
+                        _options.OnMalformedSnapshot?.Invoke(foundryExecutionId, workflowId, ex);
+                    }
+                    catch
+                    {
+                        // Diagnostics must not turn one corrupt row back into a failed query.
+                    }
+                }
             }
 
             return results;
@@ -361,6 +389,27 @@ namespace WorkflowForge.Extensions.Persistence.Relational
             int maxResults = 100,
             CancellationToken cancellationToken = default)
             => FindByStatusAsync(WaitingStatusValue, maxResults, cancellationToken);
+
+        /// <inheritdoc />
+        async Task<IReadOnlyList<Guid>> IWorkflowInstanceQuery.FindWaitingAsync(
+            string? signalName,
+            string? eventKey,
+            CancellationToken cancellationToken)
+        {
+            var waiting = await FindWaitingAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+            var matches = new List<Guid>();
+            foreach (var snapshot in waiting)
+            {
+                snapshot.Properties.TryGetValue("__wf_instance_expected_signal__", out var signal);
+                snapshot.Properties.TryGetValue("__wf_instance_expected_event_key__", out var key);
+                if (signalName != null && !string.Equals(signal?.ToString(), signalName, StringComparison.Ordinal))
+                    continue;
+                if (signalName != null && !string.Equals(key?.ToString(), eventKey, StringComparison.Ordinal))
+                    continue;
+                matches.Add(snapshot.FoundryExecutionId);
+            }
+            return matches;
+        }
 
         private async Task ApplyMigrationAsync(
             DbConnection connection,
@@ -444,10 +493,18 @@ namespace WorkflowForge.Extensions.Persistence.Relational
             }
 
 #pragma warning disable S8949 // netstandard2.0's DbConnection exposes no OpenAsync(CancellationToken) overload
-            await connection.OpenAsync().ConfigureAwait(false);
+            try
+            {
+                await connection.OpenAsync().ConfigureAwait(false);
 #pragma warning restore S8949
-            cancellationToken.ThrowIfCancellationRequested();
-            return connection;
+                cancellationToken.ThrowIfCancellationRequested();
+                return connection;
+            }
+            catch
+            {
+                connection.Dispose();
+                throw;
+            }
         }
 
         private async Task<int> ExecuteUpdateAsync(

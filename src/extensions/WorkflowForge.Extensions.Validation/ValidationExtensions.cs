@@ -119,6 +119,10 @@ namespace WorkflowForge.Extensions.Validation
             {
                 foundry.Properties[$"{propertyKey}.Errors"] = result.Errors;
             }
+            else
+            {
+                foundry.Properties.TryRemove($"{propertyKey}.Errors", out _);
+            }
 
             return result;
         }

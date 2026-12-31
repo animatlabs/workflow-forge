@@ -156,7 +156,8 @@ services.AddWorkflowForge(
 ```
 
 **`AddWorkflowSmith()`**  
-Registers `IWorkflowSmith` as a singleton.
+Registers `IWorkflowSmith` as scoped. Resolve and use it inside a workflow scope so services
+resolved from the foundry do not outlive their dependency-injection scope.
 
 Requirements: register `IWorkflowForgeLogger`, call `AddWorkflowForge()` first.
 

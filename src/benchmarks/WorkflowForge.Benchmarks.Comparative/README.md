@@ -21,7 +21,7 @@ Head-to-head numbers: **WorkflowForge** vs **Workflow Core** vs **Elsa Workflows
 | 5 | Concurrent execution | Eight workflows at once | **183–383×** faster (260μs vs 47,648–99,384μs) |
 | 6 | Error handling | Exceptions and recovery paths | **18–133×** faster (69μs vs 1,225–9,249μs) |
 | 7 | Creation overhead | Instantiation cost only | **2–3×** faster vs Workflow Core (18μs vs 46μs); Elsa ~4μs |
-| 8 | Complete lifecycle | Create, execute, tear down | Workflow Core omitted (see exclusions doc). **69×** faster than Elsa (108μs vs 7,464μs) |
+| 8 | Complete lifecycle | Create, execute, tear down | Workflow Core omitted (see exclusions doc). **88×** faster than Elsa (183μs vs 16,011μs) |
 | 9 | State transitions (counted loop) | 25 repeated transitions | **289–584×** faster (59μs vs 17,133–34,627μs) |
 | 10 | Long running workflow | Multi-phase run with one delay | Delay-bound (~72ms); memory advantage dominates |
 | 11 | Parallel scaling | 16 operations in parallel | **44–444×** faster (50μs vs 2,214–22,285μs) |

@@ -214,7 +214,8 @@ namespace WorkflowForge.Extensions.Instances
             {
                 try
                 {
-                    var delivery = await TryDeliverSignalAsync(waiter, signalName, payload, cancellationToken).ConfigureAwait(false);
+                    var delivery = await TryDeliverSignalAsync(
+                        waiter, signalName, payload, cancellationToken, eventKey, validateEventKey: true).ConfigureAwait(false);
                     if (delivery.Status != SignalDeliveryStatus.Delivered)
                     {
                         // Another delivery won the instance between the query and this save, or the
@@ -436,7 +437,9 @@ namespace WorkflowForge.Extensions.Instances
             Guid instanceId,
             string signalName,
             object? payload,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            string? expectedEventKey = null,
+            bool validateEventKey = false)
         {
             var (snapshot, expectedVersion) = await LoadWithVersionAsync(instanceId, cancellationToken).ConfigureAwait(false);
             if (snapshot == null)
@@ -454,6 +457,11 @@ namespace WorkflowForge.Extensions.Instances
             {
                 throw new InvalidOperationException(
                     $"Instance '{instanceId}' expects signal '{record.ExpectedSignalName}', not '{signalName}'.");
+            }
+
+            if (validateEventKey && !string.Equals(record.ExpectedEventKey, expectedEventKey, StringComparison.Ordinal))
+            {
+                return new SignalDelivery { Status = SignalDeliveryStatus.NotWaiting, ObservedStatus = record.Status };
             }
 
             if (!_registry.TryResolve(record.WorkflowName, record.WorkflowVersion, out var factory) || factory == null)
@@ -508,16 +516,19 @@ namespace WorkflowForge.Extensions.Instances
             Func<IWorkflow> factory,
             CancellationToken cancellationToken)
         {
-            using var workflow = factory();
-            using var foundry = WorkflowForge.CreateFoundry(workflowName);
-            foundry.BindPersistenceSnapshotKeys(instanceId, WorkflowSnapshotId);
-            foundry.Properties[PersistenceOrchestrationMarkers.InstanceOrchestration] = true;
-            foundry.Properties[InstanceSnapshotKeys.WorkflowName] = workflowName;
-            foundry.Properties[InstanceSnapshotKeys.WorkflowVersion] = workflowVersion;
-
-            using var smith = _smithFactory();
+            IWorkflow? workflow = null;
+            IWorkflowFoundry? foundry = null;
+            IWorkflowSmith? smith = null;
             try
             {
+                workflow = factory();
+                foundry = WorkflowForge.CreateFoundry(workflowName);
+                foundry.BindPersistenceSnapshotKeys(instanceId, WorkflowSnapshotId);
+                foundry.Properties[PersistenceOrchestrationMarkers.InstanceOrchestration] = true;
+                foundry.Properties[InstanceSnapshotKeys.WorkflowName] = workflowName;
+                foundry.Properties[InstanceSnapshotKeys.WorkflowVersion] = workflowVersion;
+                smith = _smithFactory();
+
                 var existingSnapshot = await _provider
                     .TryLoadAsync(instanceId, WorkflowSnapshotId, cancellationToken)
                     .ConfigureAwait(false);
@@ -574,6 +585,12 @@ namespace WorkflowForge.Extensions.Instances
                     WorkflowInstanceTransition.Failed,
                     exception: failure);
                 throw;
+            }
+            finally
+            {
+                smith?.Dispose();
+                foundry?.Dispose();
+                workflow?.Dispose();
             }
         }
 

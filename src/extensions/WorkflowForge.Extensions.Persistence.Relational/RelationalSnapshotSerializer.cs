@@ -11,7 +11,7 @@ namespace WorkflowForge.Extensions.Persistence.Relational
     /// loaded snapshot carries the same value types it had before the checkpoint: an <c>int</c>
     /// stays an <c>int</c>, a <c>List&lt;string&gt;</c> stays a list, and a <c>JsonElement</c>
     /// stays a <c>JsonElement</c> (the Instances extension reads those back out of snapshots).
-    /// Values System.Text.Json cannot represent fall back lossily to their <c>ToString()</c> form.
+    /// Values that cannot be represented fail explicitly rather than being silently converted to strings.
     /// </summary>
     internal static class RelationalSnapshotSerializer
     {
@@ -91,9 +91,8 @@ namespace WorkflowForge.Extensions.Persistence.Relational
                 }
                 catch (Exception ex) when (ex is NotSupportedException or JsonException)
                 {
-                    // Lossy fallback: the value cannot be JSON-serialized (delegate, live handle,
-                    // object cycle, converter failure, ...).
-                    persisted[pair.Key] = new PersistedProperty { Json = pair.Value.ToString() };
+                    throw new InvalidOperationException(
+                        $"Snapshot property '{pair.Key}' of type '{type.FullName}' cannot be serialized without data loss.", ex);
                 }
             }
 
@@ -125,19 +124,18 @@ namespace WorkflowForge.Extensions.Persistence.Relational
                 }
 
                 var type = Type.GetType(entry.TypeName, throwOnError: false);
-                if (type == null || entry.Json is null)
-                {
-                    restored[pair.Key] = entry.Json;
-                    continue;
-                }
+                if (type == null)
+                    throw new InvalidOperationException($"Snapshot property '{pair.Key}' has unavailable type '{entry.TypeName}'.");
+                if (entry.Json is null)
+                    throw new JsonException($"Snapshot property '{pair.Key}' is missing its serialized value.");
 
                 try
                 {
                     restored[pair.Key] = JsonSerializer.Deserialize(entry.Json, type, JsonOptions);
                 }
-                catch (JsonException)
+                catch (JsonException ex)
                 {
-                    restored[pair.Key] = entry.Json;
+                    throw new InvalidOperationException($"Snapshot property '{pair.Key}' could not be restored as '{entry.TypeName}'.", ex);
                 }
             }
 

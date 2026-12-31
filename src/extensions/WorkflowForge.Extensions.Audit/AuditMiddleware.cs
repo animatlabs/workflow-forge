@@ -207,7 +207,7 @@ namespace WorkflowForge.Extensions.Audit
                     operationName,
                     eventType,
                     status,
-                    minimal ? null : _initiatedBy,
+                    minimal || !_options.IncludeUserContext ? null : _initiatedBy,
                     metadata,
                     errorMessage,
                     minimal ? null : durationMs,

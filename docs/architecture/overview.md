@@ -601,7 +601,7 @@ For extension setup, see [Extensions Guide](../extensions/index.md).
 
 ## Thread Safety
 
-Foundry properties rely on `ConcurrentDictionary`; workflow graphs are immutable after build; events behave like standard .NET multicast delegates. **Do not** share one foundry across concurrent workflow runs unless you add your own synchronization: spin up a separate foundry per parallel unit of work. The smith is safe to share — it pools foundries, gates concurrency with a semaphore, and `AddWorkflowSmith()` registers it as a singleton.
+Foundry properties rely on `ConcurrentDictionary`; workflow graphs are immutable after build; events behave like standard .NET multicast delegates. **Do not** share one foundry across concurrent workflow runs unless you add your own synchronization: spin up a separate foundry per parallel unit of work. `AddWorkflowSmith()` registers the smith as scoped so service resolution stays within the caller's workflow scope.
 
 ---
 

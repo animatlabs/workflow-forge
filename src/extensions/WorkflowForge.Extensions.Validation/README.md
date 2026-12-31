@@ -19,6 +19,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using WorkflowForge;
+using WorkflowForge.Extensions;
 using WorkflowForge.Extensions.Validation;
 
 // Define validator

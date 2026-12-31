@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using WorkflowForge.Abstractions;
+using WorkflowForge.Exceptions;
 using WorkflowForge.Extensions.Resilience.Configurations;
 
 namespace WorkflowForge.Extensions.Resilience.Abstractions
@@ -159,6 +160,16 @@ namespace WorkflowForge.Extensions.Resilience.Abstractions
                     {
                         _halfOpenInFlight = Math.Max(0, _halfOpenInFlight - 1);
                     }
+                }
+
+                throw;
+            }
+            catch (WorkflowPausedException)
+            {
+                lock (_sync)
+                {
+                    if (probe)
+                        _halfOpenInFlight = Math.Max(0, _halfOpenInFlight - 1);
                 }
 
                 throw;

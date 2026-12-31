@@ -83,7 +83,7 @@ public class ErrorHandlingSample : ISample
                         // Fallback succeeded
                         new LoggingOperation("[SUCCESS] Fallback payment succeeded")
                     )
-                }, name: "FallbackPaymentPath"),
+                }, maxConcurrency: 1, name: "FallbackPaymentPath"),
                 // Primary succeeded
                 new LoggingOperation("[SUCCESS] Primary payment succeeded")))
             .WithOperation(new FinalizePaymentOperation());
@@ -121,7 +121,7 @@ public class ErrorHandlingSample : ISample
                 {
                     new UnstableServiceOperation(),
                     new ResetCircuitOperation()
-                }, name: "CircuitClosedPath")));
+                }, maxConcurrency: 1, name: "CircuitClosedPath")));
 
         try
         {

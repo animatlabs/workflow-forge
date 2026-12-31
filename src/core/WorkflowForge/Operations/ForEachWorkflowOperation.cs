@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -104,6 +105,8 @@ namespace WorkflowForge.Operations
                 Name, workflowName, workflowId, _operations.Count, effectiveMaxConcurrency?.ToString() ?? "unlimited");
 
             object?[] results;
+            var completedResults = new ConcurrentDictionary<int, object?>();
+            var completionOrder = new ConcurrentQueue<int>();
             var splitInputCache = CreateSplitInputCache(inputData);
             using var timeoutCts = _timeout.HasValue ? new CancellationTokenSource(_timeout.Value) : null;
             using var combinedCts = _timeout.HasValue
@@ -118,7 +121,7 @@ namespace WorkflowForge.Operations
                     // Execute with throttling
                     using var semaphore = new SemaphoreSlim(effectiveMaxConcurrency.Value, effectiveMaxConcurrency.Value);
                     var tasks = _operations.Select((op, index) =>
-                        ForgeOperationWithThrottlingAsync(op, inputData, splitInputCache, index, foundry, semaphore, effectiveToken)).ToArray();
+                        ForgeAndTrackAsync(op, inputData, splitInputCache, index, foundry, effectiveToken, completedResults, completionOrder, semaphore)).ToArray();
 
                     results = await ExecuteChildrenAsync(tasks, foundry).ConfigureAwait(false);
                 }
@@ -126,7 +129,7 @@ namespace WorkflowForge.Operations
                 {
                     // Execute without throttling
                     var tasks = _operations.Select((op, index) =>
-                        ForgeOperationAsync(op, inputData, splitInputCache, index, foundry, effectiveToken)).ToArray();
+                        ForgeAndTrackAsync(op, inputData, splitInputCache, index, foundry, effectiveToken, completedResults, completionOrder, null)).ToArray();
 
                     results = await ExecuteChildrenAsync(tasks, foundry).ConfigureAwait(false);
                 }
@@ -138,10 +141,16 @@ namespace WorkflowForge.Operations
                 // The operation's own timeout fired, not the caller's token: surface TimeoutException
                 // (mirroring OperationTimeoutMiddleware) so the smith treats this as a failure and
                 // runs compensation instead of classifying it as caller cancellation.
+                await RestoreCompletedChildrenAsync(completedResults, completionOrder, foundry).ConfigureAwait(false);
                 throw new TimeoutException(string.Format(
                     "ForEach operation '{0}' exceeded the configured timeout of {1} seconds.",
                     Name,
                     _timeout.Value.TotalSeconds));
+            }
+            catch
+            {
+                await RestoreCompletedChildrenAsync(completedResults, completionOrder, foundry).ConfigureAwait(false);
+                throw;
             }
 
             foundry.Logger.LogInformation(
@@ -149,6 +158,40 @@ namespace WorkflowForge.Operations
                 Name, workflowName, workflowId, results.Length);
 
             return CombineResults(results);
+        }
+
+        private async Task<object?> ForgeAndTrackAsync(
+            IWorkflowOperation operation, object? inputData, object? splitInputCache, int index,
+            IWorkflowFoundry foundry, CancellationToken token, ConcurrentDictionary<int, object?> results,
+            ConcurrentQueue<int> completionOrder, SemaphoreSlim? semaphore)
+        {
+            if (semaphore != null) await semaphore.WaitAsync(token).ConfigureAwait(false);
+            try
+            {
+                var result = await ForgeOperationAsync(operation, inputData, splitInputCache, index, foundry, token).ConfigureAwait(false);
+                results[index] = result;
+                completionOrder.Enqueue(index);
+                return result;
+            }
+            finally
+            {
+                semaphore?.Release();
+            }
+        }
+
+        private async Task RestoreCompletedChildrenAsync(
+            ConcurrentDictionary<int, object?> results, ConcurrentQueue<int> completionOrder, IWorkflowFoundry foundry)
+        {
+            var failures = new List<Exception>();
+            foreach (var index in completionOrder.ToArray().Reverse())
+            {
+                try
+                {
+                    await _operations[index].RestoreAsync(results[index], foundry, CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception ex) { failures.Add(ex); }
+            }
+            if (failures.Count > 0) throw new AggregateException("ForEach child compensation failed.", failures);
         }
 
         /// <inheritdoc />
@@ -305,19 +348,6 @@ namespace WorkflowForge.Operations
         {
             var operationInput = GetInputForOperation(inputData, splitInputCache, index);
             return await operation.ForgeAsync(operationInput, foundry, cancellationToken).ConfigureAwait(false);
-        }
-
-        private async Task<object?> ForgeOperationWithThrottlingAsync(IWorkflowOperation operation, object? inputData, object? splitInputCache, int index, IWorkflowFoundry foundry, SemaphoreSlim semaphore, CancellationToken cancellationToken)
-        {
-            await semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
-            try
-            {
-                return await ForgeOperationAsync(operation, inputData, splitInputCache, index, foundry, cancellationToken).ConfigureAwait(false);
-            }
-            finally
-            {
-                semaphore.Release();
-            }
         }
 
         private static async Task RestoreOperationAsync(IWorkflowOperation operation, object? outputData, IWorkflowFoundry foundry, CancellationToken cancellationToken)

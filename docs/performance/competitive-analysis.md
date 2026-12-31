@@ -795,13 +795,7 @@ Full benchmark source code available in repository:
 
 ## Statistical Significance
 
-All results meet statistical significance criteria:
-- Standard deviation < 20% of mean (most scenarios)
-- P95 values show consistency
-- **Median values used for comparison** (more stable than mean)
-- 10 iterations provide statistical confidence
-
-**Outliers**: Some scenarios show high standard deviation due to GC pauses or system activity. Median values are used to minimize impact.
+The published tables use BenchmarkDotNet medians. The checked-in results do not establish one statistical confidence or P95 consistency threshold across every scenario; consult the full BenchmarkDotNet output for per-scenario dispersion and outliers.
 
 ---
 

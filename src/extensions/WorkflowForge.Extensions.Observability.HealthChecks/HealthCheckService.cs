@@ -15,6 +15,7 @@ namespace WorkflowForge.Extensions.Observability.HealthChecks
     public sealed class HealthCheckService : IDisposable
     {
         private readonly ConcurrentDictionary<string, IHealthCheck> _healthChecks = new();
+        private readonly object _registrationLock = new();
         private readonly IWorkflowForgeLogger _logger;
         private readonly ISystemTimeProvider _timeProvider;
         private readonly Timer? _periodicCheckTimer;
@@ -104,7 +105,15 @@ namespace WorkflowForge.Extensions.Observability.HealthChecks
             if (healthCheck == null)
                 throw new ArgumentNullException(nameof(healthCheck));
 
-            _healthChecks.AddOrUpdate(healthCheck.Name, healthCheck, (key, existing) => healthCheck);
+            IHealthCheck? replaced = null;
+            lock (_registrationLock)
+            {
+                if (_healthChecks.TryGetValue(healthCheck.Name, out var existing))
+                    replaced = existing;
+                _healthChecks[healthCheck.Name] = healthCheck;
+            }
+            if (replaced is IDisposable replacedDisposable && !ReferenceEquals(replaced, healthCheck))
+                replacedDisposable.Dispose();
 
             var registrationProperties = new Dictionary<string, string>
             {
@@ -125,9 +134,14 @@ namespace WorkflowForge.Extensions.Observability.HealthChecks
             if (_disposed || string.IsNullOrWhiteSpace(name))
                 return false;
 
-            var removed = _healthChecks.TryRemove(name, out _);
+            IHealthCheck? removedCheck;
+            bool removed;
+            lock (_registrationLock)
+                removed = _healthChecks.TryRemove(name, out removedCheck);
             if (removed)
             {
+                if (removedCheck is IDisposable disposable)
+                    disposable.Dispose();
                 var unregistrationProperties = new Dictionary<string, string>
                 {
                     [HealthCheckPropertyNames.HealthCheckName] = name,

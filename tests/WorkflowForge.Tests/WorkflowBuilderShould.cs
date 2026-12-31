@@ -557,7 +557,7 @@ public class WorkflowBuilderShould
     }
 
     [Fact]
-    public void ReturnNewWorkflowInstances_GivenBuildCalledMultipleTimes()
+    public void ThrowInvalidOperationException_GivenBuildCalledMultipleTimes()
     {
         // Arrange
         var builder = WorkflowForge.CreateWorkflow()
@@ -566,13 +566,8 @@ public class WorkflowBuilderShould
 
         // Act
         var workflow1 = builder.Build();
-        var workflow2 = builder.Build();
-
-        // Assert
         Assert.NotNull(workflow1);
-        Assert.NotNull(workflow2);
-        Assert.NotSame(workflow1, workflow2);
-        Assert.NotEqual(workflow1.Id, workflow2.Id);
+        Assert.Throws<InvalidOperationException>(() => builder.Build());
     }
 
     #endregion Build Tests
@@ -746,7 +741,7 @@ public class WorkflowBuilderShould
     }
 
     [Fact]
-    public void BeReusable_GivenBuilderAfterBuild()
+    public void ThrowInvalidOperationException_GivenBuilderBuiltMoreThanOnce()
     {
         // Arrange
         var builder = WorkflowForge.CreateWorkflow()
@@ -755,19 +750,8 @@ public class WorkflowBuilderShould
 
         var workflow1 = builder.Build();
 
-        // Act
-        var workflow2 = builder
-            .AddOperation(new TestOperation("Step2"))
-            .WithDescription("Updated description")
-            .Build();
-
-        // Assert
         Assert.NotNull(workflow1);
-        Assert.NotNull(workflow2);
-        Assert.Single(workflow1.Operations);
-        Assert.Equal(2, workflow2.Operations.Count);
-        Assert.Null(workflow1.Description);
-        Assert.Equal("Updated description", workflow2.Description);
+        Assert.Throws<InvalidOperationException>(() => builder.Build());
     }
 
     [Fact]

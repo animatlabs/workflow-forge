@@ -100,8 +100,8 @@ namespace WorkflowForge.Extensions.Persistence.Recovery
 
             WorkflowPersistenceResumeBlockedException.ThrowIfSnapshotBlocked(snapshot);
 
-            var foundry = foundryFactory();
-            var workflow = workflowFactory();
+            using var foundry = foundryFactory();
+            using var workflow = workflowFactory();
 
             PersistenceSnapshotProperties.RestoreTo(foundry, snapshot);
 

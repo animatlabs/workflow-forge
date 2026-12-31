@@ -184,8 +184,8 @@ namespace WorkflowForge.Extensions.DependencyInjection
         /// <param name="services">The service collection.</param>
         /// <returns>The service collection for method chaining.</returns>
         /// <remarks>
-        /// This registers WorkflowSmith as a singleton that reads from IOptions&lt;WorkflowForgeOptions&gt;.
-        /// Ensure you have registered IWorkflowForgeLogger before calling this method.
+        /// This registers WorkflowSmith as scoped so its service provider and resolved dependencies
+        /// share the caller's workflow scope. Resolve and use the smith inside that scope.
         /// </remarks>
         /// <example>
         /// <code>
@@ -205,7 +205,7 @@ namespace WorkflowForge.Extensions.DependencyInjection
             if (services == null)
                 throw new ArgumentNullException(nameof(services));
 
-            services.AddSingleton<IWorkflowSmith>(serviceProvider =>
+            services.AddScoped<IWorkflowSmith>(serviceProvider =>
             {
                 var logger = serviceProvider.GetRequiredService<IWorkflowForgeLogger>();
                 var options = serviceProvider.GetRequiredService<IOptions<WorkflowForgeOptions>>().Value;
